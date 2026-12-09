@@ -1,0 +1,86 @@
+{
+ "Version": "1.104.1",
+ "BackendState": "Running",
+ "TailscaleIPs": [
+  "100.114.1.1",
+  "fd7a:115c:a1e0::1"
+ ],
+ "Self": {
+  "ID": "n1",
+  "HostName": "Sol의 iMac Pro",
+  "DNSName": "my-imac.tail0000.ts.net.",
+  "OS": "macOS",
+  "UserID": 111,
+  "TailscaleIPs": [
+   "100.114.1.1",
+   "fd7a:115c:a1e0::1"
+  ],
+  "Online": true,
+  "CapMap": {
+   "funnel": null,
+   "https": null,
+   "https://tailscale.com/cap/funnel-ports?ports=443,8443,10000": null,
+   "https://tailscale.com/cap/is-owner": null
+  }
+ },
+ "MagicDNSSuffix": "tail0000.ts.net",
+ "CurrentTailnet": {
+  "Name": "me@example.com",
+  "MagicDNSSuffix": "tail0000.ts.net",
+  "MagicDNSEnabled": true
+ },
+ "Peer": {
+  "nodekey:a": {
+   "HostName": "dragon",
+   "DNSName": "lab-server.other-tailnet.ts.net.",
+   "OS": "linux",
+   "UserID": 222,
+   "TailscaleIPs": [
+    "100.64.0.10",
+    "fd7a:115c:a1e0::2"
+   ],
+   "Online": false,
+   "Relay": "tok",
+   "LastHandshake": "2026-11-08T07:59:00Z",
+   "LastSeen": "2026-11-08T04:03:19.1Z"
+  },
+  "nodekey:b": {
+   "HostName": "솔의 MacBook Pro",
+   "DNSName": "macbookpro.tail0000.ts.net.",
+   "OS": "macOS",
+   "UserID": 111,
+   "TailscaleIPs": [
+    "100.84.1.2",
+    "fd7a:115c:a1e0::3"
+   ],
+   "Online": true
+  },
+  "nodekey:c": {
+   "HostName": "funnel-ingress-node",
+   "DNSName": "",
+   "OS": "",
+   "UserID": 999,
+   "TailscaleIPs": [
+    "fd7a:115c:a1e0::ff"
+   ],
+   "Online": true
+  }
+ },
+ "User": {
+  "111": {
+   "ID": 111,
+   "LoginName": "me@example.com",
+   "DisplayName": "Me"
+  },
+  "222": {
+   "ID": 222,
+   "LoginName": "lab@example.com",
+   "DisplayName": "Lab"
+  },
+  "999": {
+   "ID": 999,
+   "LoginName": "tagged-devices",
+   "DisplayName": "Tagged"
+  }
+ }
+}

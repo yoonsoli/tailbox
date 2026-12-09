@@ -1,0 +1,11 @@
+[
+  {"id": "0-classic", "label": "클래식", "onLight": {"accent": "#1F2E3A", "warning": "#B86B00"}, "onDark": {"accent": "#2BBFA8", "warning": "#FFB547"}},
+  {"id": "1-graphite", "label": "그래파이트", "onLight": {"accent": "#3A3D42", "warning": "#B86B00"}, "onDark": {"accent": "#8E949B", "warning": "#FFB547"}},
+  {"id": "2-midnight", "label": "미드나잇", "onLight": {"accent": "#5B8DB8", "warning": "#B86B00"}, "onDark": {"accent": "#5B8DB8", "warning": "#FFB547"}},
+  {"id": "3-stone", "label": "스톤", "onLight": {"accent": "#2A2724", "warning": "#B86B00"}, "onDark": {"accent": "#C9A27A", "warning": "#FFB547"}},
+  {"id": "4-silver", "label": "실버", "onLight": {"accent": "#3A3F46", "warning": "#B86B00"}, "onDark": {"accent": "#8A9099", "warning": "#FFB547"}},
+  {"id": "5-sage", "label": "세이지", "onLight": {"accent": "#1F2622", "warning": "#B86B00"}, "onDark": {"accent": "#7FB59A", "warning": "#FFB547"}},
+  {"id": "6-signal", "label": "시그널", "onLight": {"accent": "#161618", "warning": "#B86B00"}, "onDark": {"accent": "#FF7A45", "warning": "#FFB547"}},
+  {"id": "7-inverse", "label": "인버스", "onLight": {"accent": "#1C1C1E", "warning": "#B86B00"}, "onDark": {"accent": "#E8E8EA", "warning": "#FFB547"}},
+  {"id": "8-saturn", "label": "새턴", "onLight": {"accent": "#08090B", "warning": "#B86B00"}, "onDark": {"accent": "#FFFFFF", "warning": "#FFB547"}}
+]

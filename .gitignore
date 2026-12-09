@@ -1,0 +1,11 @@
+dist/
+web/node_modules/
+web/dist/
+.playwright-mcp/
+.DS_Store
+
+# local work log and unreviewed captures: they hold real host names and addresses
+decisions.tsv
+macos/screenshots/
+web/screenshots/
+macos/prototypes/

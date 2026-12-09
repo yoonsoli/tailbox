@@ -1,0 +1,1 @@
+import{t as e}from"./Tooltip-Ct5nbSF9.js";import{a as t}from"./focusOutline.stylex-DFlPKZeT.js";var n=t();function r({content:t,children:r}){return(0,n.jsx)(e,{content:t,placement:`above`,focusTrigger:`always`,children:r})}export{r as default};

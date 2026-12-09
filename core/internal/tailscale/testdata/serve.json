@@ -1,0 +1,49 @@
+{
+  "TCP": {
+    "10000": {
+      "HTTPS": true
+    },
+    "2222": {
+      "TCPForward": "127.0.0.1:22"
+    },
+    "443": {
+      "HTTPS": true
+    },
+    "8443": {
+      "HTTPS": true
+    }
+  },
+  "Web": {
+    "my-imac.tail0000.ts.net:10000": {
+      "Handlers": {
+        "/": {
+          "Proxy": "http://localhost:3033"
+        }
+      }
+    },
+    "my-imac.tail0000.ts.net:443": {
+      "Handlers": {
+        "/": {
+          "Proxy": "http://127.0.0.1:8501"
+        }
+      }
+    },
+    "my-imac.tail0000.ts.net:8443": {
+      "Handlers": {
+        "/": {
+          "Proxy": "http://127.0.0.1:3000"
+        },
+        "/docs/": {
+          "Path": "/Users/me/docs/"
+        },
+        "/tailbox": {
+          "Proxy": "http://127.0.0.1:52011"
+        }
+      }
+    }
+  },
+  "AllowFunnel": {
+    "my-imac.tail0000.ts.net:10000": true,
+    "my-imac.tail0000.ts.net:8443": true
+  }
+}

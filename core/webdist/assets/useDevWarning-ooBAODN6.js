@@ -1,0 +1,1 @@
+import{H as e,z as t}from"./focusOutline.stylex-DFlPKZeT.js";import"./sharedMutationObserver-BWliM_o0.js";var n=e(t(),1);function r(e,t,r=!0){let i=(0,n.useRef)(!1);(0,n.useEffect)(()=>{r&&!i.current&&(i.current=!0)},[e,t,r])}export{r as t};
