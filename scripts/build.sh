@@ -1,5 +1,5 @@
 #!/bin/bash
-DEFAULT_ICON=8-saturn # app icon variant until the user picks one: an icon-<variant>.svg name in brand/v5
+DEFAULT_ICON=8-saturn # an icon-<variant>.svg name in brand/v5: the app icon until the user picks one, and every web icon
 #   VERSION=0.1.0     version stamped into the engine and Info.plist
 #   SKIP_WEB=1        reuse core/webdist
 #   SKIP_GO=1         reuse the engine binaries in dist/build
@@ -54,10 +54,8 @@ engine() {
 
 icon() {
   swiftc -O "$ROOT/macos/make-icon.swift" -o "$B/make-icon"
-  rm -rf "$B/AppIcon.iconset"
-  "$B/make-icon" iconset "$ROOT/brand/icon.svg" "$B/AppIcon.iconset"
   "$B/make-icon" menubar "$ROOT/brand/v5/glyph.svg" "$B"
-  "$B/make-icon" web "$ROOT/brand/icon.svg" "$ROOT/web/public"
+  "$B/make-icon" web "$ROOT/brand/v5/icon-$DEFAULT_ICON.svg" "$ROOT/web/public"
   for svg in "$ROOT"/brand/v5/icon-*.svg; do
     local name=${svg##*/icon-}
     name=${name%.svg}
@@ -68,8 +66,7 @@ icon() {
   done
   # The console only shows icon-192.png per variant.
   rm -f "$ROOT"/web/public/icons/*/{apple-touch-icon,icon-512}.png
-  cp "$ROOT/brand/icon.svg" "$ROOT/web/public/favicon.svg"
-  iconutil -c icns -o "$B/AppIcon.icns" "$B/AppIcon.iconset"
+  cp "$ROOT/brand/v5/icon-$DEFAULT_ICON.svg" "$ROOT/web/public/favicon.svg"
 }
 
 shell() {
@@ -131,7 +128,7 @@ dmg() {
   hdiutil create -volname TailBox -srcfolder "$B/dmg" -ov -format UDZO "$DIST/TailBox.dmg"
 }
 
-step "icon (brand/*.svg)" icon
+step "icon (brand/v5/*.svg)" icon
 if [[ -n ${SKIP_WEB:-} ]]; then echo "skip  web"; else step "web (web/dist -> core/webdist)" web; fi
 if [[ -n ${SKIP_GO:-} ]]; then echo "skip  engine"; else step "engine (darwin universal, linux amd64+arm64)" engine; fi
 step "shell (x86_64 + arm64)" shell

@@ -31,7 +31,7 @@ final class Appearance: NSObject, WKScriptMessageHandler {
     var onChange: (() -> Void)?
 
     override init() {
-        let fallback = Bundle.main.object(forInfoDictionaryKey: "TBDefaultIconVariant") as? String ?? "0-classic"
+        let fallback = Bundle.main.object(forInfoDictionaryKey: "TBDefaultIconVariant") as? String ?? "8-saturn"
         variant = UserDefaults.standard.string(forKey: Self.variantKey) ?? fallback
         menuBarColor = UserDefaults.standard.string(forKey: Self.menuBarKey).flatMap(MenuBarColor.init) ?? .system
         super.init()

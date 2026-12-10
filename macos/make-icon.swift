@@ -1,11 +1,11 @@
-// Renders every TailBox icon from the two master SVGs in brand/ (needs macOS 14+ to read SVG).
+// Renders every TailBox icon from the SVGs in brand/v5 (needs macOS 14+ to read SVG).
 // Usage:
-//   make-icon iconset brand/icon.svg OUT.iconset    Mac app icon sizes for iconutil
-//   make-icon menubar brand/glyph.svg OUTDIR        MenuBar.png and MenuBar@2x.png (18 pt template)
-//   make-icon web brand/icon.svg OUTDIR             apple-touch-icon.png, icon-192.png, icon-512.png
+//   make-icon iconset ICON.svg OUT.iconset          Mac app icon sizes for iconutil
+//   make-icon menubar GLYPH.svg OUTDIR              MenuBar.png and MenuBar@2x.png (18 pt template)
+//   make-icon web ICON.svg OUTDIR                   apple-touch-icon.png, icon-192.png, icon-512.png
 import AppKit
 
-// The tile occupies x/y 100...924 of the 1024 canvas in brand/icon.svg.
+// The tile occupies x/y 100...924 of the 1024 canvas in every icon-<variant>.svg.
 let tileRect = NSRect(x: 100, y: 100, width: 824, height: 824)
 
 func load(_ path: String) -> NSImage {
