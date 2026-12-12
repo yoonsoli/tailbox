@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"tailbox/internal/platform"
 )
 
 // Version names the helper binary on SSH hosts. main sets it from -ldflags.
@@ -36,17 +38,17 @@ func (e *SSHError) Error() string {
 	return e.Hint + " (" + e.Detail + ")"
 }
 
-const (
-	hintUnreachable = "서버에 닿지 않아요. 이 Mac과 서버의 Tailscale이 켜져 있는지, 서버가 켜져 있는지 확인하세요."
+var (
+	hintUnreachable = "서버에 닿지 않아요. 서버가 켜져 있는지, 서버와 " + platform.ThisComputer + "의 Tailscale이 켜져 있는지 확인하세요."
 	hintHostKey     = "서버의 신원(호스트 키)이 예전과 달라요. 서버를 다시 설치했다면 터미널에서 ssh-keygen -R <서버 주소>를 실행한 뒤 다시 시도하세요. 그런 적이 없다면 연결하지 마세요."
-	hintAuth        = "서버가 로그인을 거부했어요. 이 Mac의 SSH 키가 서버에 등록되어 있지 않아요. '비밀번호로 키 등록'을 한 번 하면 다음부터는 묻지 않아요."
+	hintAuth        = "서버가 로그인을 거부했어요. " + platform.ThisComputer + "의 SSH 키가 서버에 등록되어 있지 않아요. '비밀번호로 키 등록'을 한 번 하면 다음부터는 묻지 않아요."
 	hintHelper      = "서버에는 아무것도 설치할 필요가 없어요(파이썬도 필요 없음). TailBox가 작은 도우미 파일을 서버의 ~/.cache/tailbox에 복사해 실행하는데, 그 단계가 실패했어요."
 )
 
 var sshFailures = []struct{ match, kind, hint string }{
 	{"REMOTE HOST IDENTIFICATION HAS CHANGED", "hostkey", hintHostKey},
 	{"Host key verification failed", "hostkey", hintHostKey},
-	{"Could not resolve hostname", "dns", "서버 주소를 찾지 못했어요. 주소 철자를 확인하고, Tailscale 이름이라면 이 Mac의 Tailscale이 켜져 있는지 확인하세요."},
+	{"Could not resolve hostname", "dns", "서버 주소를 찾지 못했어요. 주소 철자를 확인하고, Tailscale 이름이라면 " + platform.ThisComputer + "의 Tailscale이 켜져 있는지 확인하세요."},
 	{"Connection refused", "refused", "서버에는 닿았지만 SSH 포트가 닫혀 있어요. 포트 번호를 확인하세요."},
 	{"Connection timed out", "unreachable", hintUnreachable},
 	{"Operation timed out", "unreachable", hintUnreachable},
@@ -54,7 +56,7 @@ var sshFailures = []struct{ match, kind, hint string }{
 	{"Network is unreachable", "unreachable", hintUnreachable},
 	{"Permission denied", "auth", hintAuth},
 	{"Too many authentication failures", "auth", hintAuth},
-	{"Could not request local forwarding", "forward", "이 Mac에서 터널용 포트를 열지 못했어요. 잠시 후 다시 시도하세요."},
+	{"Could not request local forwarding", "forward", platform.ThisComputer + "에서 터널용 포트를 열지 못했어요. 잠시 후 다시 시도하세요."},
 	{"exec format error", "helper", "서버 CPU에 맞지 않는 도우미가 올라갔어요. 서버의 ~/.cache/tailbox 폴더를 지우고 다시 연결하세요."},
 	{"cannot execute binary file", "helper", "서버 CPU에 맞지 않는 도우미가 올라갔어요. 서버의 ~/.cache/tailbox 폴더를 지우고 다시 연결하세요."},
 	{"No space left on device", "disk", "서버 디스크가 가득 차서 도우미를 올리지 못했어요. 서버 공간을 비운 뒤 다시 시도하세요."},
@@ -118,7 +120,7 @@ func expandHome(p string) string {
 }
 
 func runSSH(ctx context.Context, s Spec, stdin io.Reader, command string, extra ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, "ssh", append(s.sshArgs(extra...), command)...)
+	cmd := platform.Hide(exec.CommandContext(ctx, "ssh", append(s.sshArgs(extra...), command)...))
 	var out, errb bytes.Buffer
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, &out, &errb
 	if err := cmd.Run(); err != nil {
@@ -291,7 +293,7 @@ func StartTunnel(ctx context.Context, s Spec, p *Probe, name string) (Remote, er
 	args := s.sshArgs("-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3",
 		"-L", fmt.Sprintf("127.0.0.1:%d:%s", port, sock))
 	// Not CommandContext: the tunnel outlives the connect call and ends with Close.
-	cmd := exec.Command("ssh", append(args, serve)...)
+	cmd := platform.Hide(exec.Command("ssh", append(args, serve)...))
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -348,7 +350,7 @@ func StartTunnel(ctx context.Context, s Spec, p *Probe, name string) (Remote, er
 // ResolveSSH asks ssh for the effective host name and port after ~/.ssh/config.
 func ResolveSSH(ctx context.Context, s Spec) (host string, port int, err error) {
 	args := s.sshArgs()
-	cmd := exec.CommandContext(ctx, "ssh", append([]string{"-G"}, args...)...)
+	cmd := platform.Hide(exec.CommandContext(ctx, "ssh", append([]string{"-G"}, args...)...))
 	out, err := cmd.Output()
 	if err != nil {
 		return "", 0, err

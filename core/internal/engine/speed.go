@@ -9,6 +9,7 @@ import (
 	"sort"
 	"time"
 
+	"tailbox/internal/platform"
 	"tailbox/internal/remote"
 	"tailbox/internal/tailscale"
 )
@@ -94,7 +95,7 @@ func tailnetIP(ctx context.Context, sp remote.Spec) string {
 func Verdict(r SpeedResult) string {
 	other := "서버"
 	if r.Kind == "tailscale" {
-		other = "상대 Mac"
+		other = "상대 컴퓨터"
 	}
 	best := max(r.DownMBps, r.UpMBps)
 	mbps := best * 8
@@ -111,7 +112,7 @@ func Verdict(r SpeedResult) string {
 	case mbps >= 75 && mbps <= 105:
 		return fmt.Sprintf("%s 회선이 약 100Mbps라서 초당 약 %.0fMB가 한계예요(%s). 이 이상은 소프트웨어로 빨라지지 않고, 회선이나 스위치 포트를 1Gbps로 바꿔야 해요. 텍스트·코드처럼 압축되는 파일은 이보다 빠르게 옮겨져요.", other, best, gib(best))
 	case r.UpMBps > 0 && r.DownMBps > 2.5*r.UpMBps:
-		return fmt.Sprintf("받기(초당 %.1fMB)보다 올리기(초당 %.1fMB)가 훨씬 느려요. 이 Mac 쪽 업로드 회선이 한계예요.", r.DownMBps, r.UpMBps)
+		return fmt.Sprintf("받기(초당 %.1fMB)보다 올리기(초당 %.1fMB)가 훨씬 느려요. %s 쪽 업로드 회선이 한계예요.", r.DownMBps, r.UpMBps, platform.ThisComputer)
 	case r.DownMBps > 0 && r.UpMBps > 2.5*r.DownMBps:
 		return fmt.Sprintf("올리기(초당 %.1fMB)보다 받기(초당 %.1fMB)가 훨씬 느려요. %s 쪽 업로드 회선이 한계예요.", r.UpMBps, r.DownMBps, other)
 	case r.RTTms > 80:

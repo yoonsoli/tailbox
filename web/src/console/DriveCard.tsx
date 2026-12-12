@@ -37,6 +37,7 @@ import {engine, errorMessage} from '../api/client';
 import type {AttentionKind, Drive, SpeedtestResult} from '../api/types';
 import {baseName, formatBytes, formatCount, formatRate, parentPath, remoteLabel} from '../lib/format';
 import {DRIVE_STATE} from './driveState';
+import {terms} from '../lib/platform';
 
 export function DriveCard({drive, refresh}: {drive: Drive; refresh: () => void}) {
   const toast = useToast();
@@ -72,7 +73,7 @@ export function DriveCard({drive, refresh}: {drive: Drive; refresh: () => void})
             </VStack>
           </StackItem>
           <HStack gap={1} vAlign="center">
-            <Button label="Finder에서 열기" size="sm" icon={<Icon icon={FolderOpen} />} onClick={() => open(drive.local)} />
+            <Button label={`${terms.fileManager}에서 열기`} size="sm" icon={<Icon icon={FolderOpen} />} onClick={() => open(drive.local)} />
             <MoreMenu
               size="sm"
               label={`${drive.name} 메뉴`}
@@ -113,13 +114,13 @@ export function DriveCard({drive, refresh}: {drive: Drive; refresh: () => void})
             collapsible={false}
             title={
               drive.pendingDeletes.side === 'local'
-                ? `이 Mac에서 파일 ${formatCount(drive.pendingDeletes.count)}개가 지워졌어요`
+                ? `이 ${terms.computer}에서 파일 ${formatCount(drive.pendingDeletes.count)}개가 지워졌어요`
                 : `서버에서 파일 ${formatCount(drive.pendingDeletes.count)}개가 지워졌어요`
             }
             description={
               drive.pendingDeletes.side === 'local'
                 ? '한꺼번에 많이 지워져서 서버 쪽은 아직 그대로 두었어요. 지워도 서버의 휴지통(.tailbox/trash)에 남아요. 실수였다면 되돌리기를 누르세요. 서버에서 다시 받아 와요.'
-                : '한꺼번에 많이 지워져서 이 Mac 쪽은 아직 그대로 두었어요. 지워도 Mac의 휴지통으로 옮겨져요. 되돌리기를 누르면 이 Mac의 파일을 서버에 다시 올려요.'
+                : `한꺼번에 많이 지워져서 이 ${terms.computer} 쪽은 아직 그대로 두었어요. 지워도 ${terms.computer}의 휴지통으로 옮겨져요. 되돌리기를 누르면 이 ${terms.computer}의 파일을 서버에 다시 올려요.`
             }>
             <HStack gap={2} hAlign="end">
               <Button label="되돌리기" clickAction={() => act(() => engine.confirmDeletes(drive.id, false), '파일을 되살리는 중이에요')} />
@@ -171,7 +172,7 @@ export function DriveCard({drive, refresh}: {drive: Drive; refresh: () => void})
             icon={CopyPlus}
             tone="warning"
             title={`충돌 사본 ${drive.conflicts.length}개`}
-            note="같은 파일이 양쪽에서 동시에 바뀌어서, 이 Mac의 버전을 이름에 ‘conflict’를 붙인 사본으로 남겼어요. 맞는 쪽을 남기고 나머지는 지우면 돼요.">
+            note={`같은 파일이 양쪽에서 동시에 바뀌어서, 이 ${terms.computer}의 버전을 이름에 ‘conflict’를 붙인 사본으로 남겼어요. 맞는 쪽을 남기고 나머지는 지우면 돼요.`}>
             {drive.conflicts.map(p => (
               <ListItem
                 key={p}
@@ -179,8 +180,8 @@ export function DriveCard({drive, refresh}: {drive: Drive; refresh: () => void})
                 description={parentPath(p) || '최상위 폴더'}
                 endContent={
                   <IconButton
-                    label="Finder에서 보기"
-                    tooltip="Finder에서 보기"
+                    label={`${terms.fileManager}에서 보기`}
+                    tooltip={`${terms.fileManager}에서 보기`}
                     variant="ghost"
                     size="sm"
                     icon={<Icon icon={FolderOpen} />}
@@ -209,7 +210,7 @@ export function DriveCard({drive, refresh}: {drive: Drive; refresh: () => void})
         isOpen={confirmingRemove}
         onOpenChange={setConfirmingRemove}
         title={`‘${drive.name}’ 연결을 해제할까요?`}
-        description={`동기화만 멈춰요. 이 Mac의 ${drive.local} 폴더와 ${remoteLabel(drive.remote)}의 파일은 둘 다 그대로 남아요.`}
+        description={`동기화만 멈춰요. 이 ${terms.computer}의 ${drive.local} 폴더와 ${remoteLabel(drive.remote)}의 파일은 둘 다 그대로 남아요.`}
         cancelLabel="취소"
         actionLabel="연결 해제"
         onAction={() => {
@@ -223,7 +224,7 @@ export function DriveCard({drive, refresh}: {drive: Drive; refresh: () => void})
 }
 
 const ATTENTION_TITLE: Record<Exclude<AttentionKind, 'deletes'>, string> = {
-  local_changed: '이 Mac의 폴더가 바뀌었어요',
+  local_changed: `이 ${terms.computer}의 폴더가 바뀌었어요`,
   remote_changed: '서버 폴더가 바뀌었어요',
   not_initialized: '아직 한 번도 합치지 않은 폴더예요',
 };

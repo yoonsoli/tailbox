@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"tailbox/internal/platform"
 	"tailbox/internal/server"
 	"tailbox/internal/tailscale"
 )
@@ -128,7 +129,7 @@ func tailnetFree(served tailscale.Serve, ep tailscale.Endpoint, record string) e
 
 func (sh *Share) openPublic(ctx context.Context, opt StartOptions, self tailscale.Self, served tailscale.Serve) error {
 	if !self.Funnel {
-		return errors.New("이 Mac은 Funnel을 쓸 수 없어요. Tailscale 관리 화면의 Access controls에서 이 기기에 funnel 속성을 허용해 주세요")
+		return errors.New(platform.ThisComputer + "에서는 Funnel을 쓸 수 없어요. Tailscale 관리 화면의 Access controls에서 이 기기에 funnel 속성을 허용해 주세요")
 	}
 	port, err := tailscale.PickFunnel(served, self.FunnelPorts, publicMount, func(port int, target string) bool {
 		return ours(opt.Record, tailscale.Endpoint{Port: port, Mount: publicMount, Funnel: true}, target)

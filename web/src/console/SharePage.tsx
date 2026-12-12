@@ -20,6 +20,7 @@ import {useToast} from '@astryxdesign/core/Toast';
 import {FolderOpen, Laptop, Smartphone} from 'lucide-react';
 import {engine, errorMessage} from '../api/client';
 import type {ShareConfig, ShareUpdate, Status} from '../api/types';
+import {terms} from '../lib/platform';
 
 const parseUsers = (raw: string) =>
   raw
@@ -51,7 +52,7 @@ export function SharePage({status, refresh}: {status: Status | null; refresh: ()
   const isDirty = !!saved && (folder !== saved.folder || parseUsers(users).join() !== saved.allowUsers.join());
   const share = status?.share;
   const url = share?.enabled ? share.url : '';
-  const selfName = status?.tailscale.self?.name ?? '이 Mac';
+  const selfName = status?.tailscale.self?.name ?? `이 ${terms.computer}`;
   const keepPublic: PublicUpdate = {enabled: saved?.public.enabled ?? false, password: ''};
 
   const apply = async (next: ShareConfig, pub: PublicUpdate, message: string) => {
@@ -82,9 +83,9 @@ export function SharePage({status, refresh}: {status: Status | null; refresh: ()
       header={
         <LayoutHeader>
           <VStack gap={0.5}>
-            <Heading level={1}>이 Mac 공유하기</Heading>
+            <Heading level={1}>이 {terms.computer} 공유하기</Heading>
             <Text type="supporting">
-              다른 Mac과 iPhone에서 이 Mac의 폴더를 열어 보고, 내려받고, 올릴 수 있어요. 기본으로는 내 Tailscale 안에서만 열려요. 비밀번호를 정하면 Tailscale이 없는 기기에서도 내려받을 수 있어요.
+              다른 컴퓨터와 iPhone에서 이 {terms.computer}의 폴더를 열어 보고, 내려받고, 올릴 수 있어요. 기본으로는 내 Tailscale 안에서만 열려요. 비밀번호를 정하면 Tailscale이 없는 기기에서도 내려받을 수 있어요.
             </Text>
           </VStack>
         </LayoutHeader>
@@ -222,7 +223,7 @@ function PublicLink(props: {
           labelSpacing="spread"
         />
         <Text type="supporting">
-          링크와 비밀번호를 아는 사람은 누구나 이 폴더의 파일을 내려받을 수 있어요. 이 링크로는 파일을 올리거나 지울 수 없어요. 이 Mac에서 TailBox 앱이 켜져 있을 때만 열려요.
+          링크와 비밀번호를 아는 사람은 누구나 이 폴더의 파일을 내려받을 수 있어요. 이 링크로는 파일을 올리거나 지울 수 없어요. 이 {terms.computer}에서 TailBox 앱이 켜져 있을 때만 열려요.
         </Text>
         {config.enabled && error && <Banner status="error" title="공개 링크를 열지 못했어요" description={error} />}
         {editing ? (
@@ -306,8 +307,8 @@ function ShareAddress({url, selfName}: {url: string; selfName: string}) {
         <Grid columns={{minWidth: 260}} gap={5}>
           <Guide
             icon={Laptop}
-            title="다른 Mac에서"
-            steps={['TailBox를 열고 ‘드라이브 추가’를 눌러요.', '‘내 다른 Mac’을 고르면 목록에 나타나요.', `‘${selfName}’ 항목을 골라 폴더를 정하면 끝이에요.`]}
+            title="다른 컴퓨터에서"
+            steps={['TailBox를 열고 ‘드라이브 추가’를 눌러요.', '‘내 다른 컴퓨터’를 고르면 목록에 나타나요.', `‘${selfName}’ 항목을 골라 폴더를 정하면 끝이에요.`]}
           />
           <Guide
             icon={Smartphone}

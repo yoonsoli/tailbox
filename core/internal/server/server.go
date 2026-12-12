@@ -29,12 +29,12 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"time"
 	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
 
+	"tailbox/internal/platform"
 	"tailbox/internal/tree"
 	"tailbox/webdist"
 )
@@ -165,11 +165,13 @@ type precondError struct{ current *tree.Entry }
 
 func (precondError) Error() string { return "remote changed since it was listed" }
 
-var errTable = []struct {
+type errRow struct {
 	err    error
 	status int
 	code   string
-}{
+}
+
+var errTable = append([]errRow{
 	{errUnauthorized, 401, "unauthorized"},
 	{errWrongPassword, 401, "wrong_password"},
 	{errTooMany, 429, "too_many_attempts"},
@@ -182,18 +184,14 @@ var errTable = []struct {
 	{fs.ErrNotExist, 404, "not_found"},
 	{errExists, 409, "exists"},
 	{fs.ErrExist, 409, "exists"},
-	{syscall.ENOTDIR, 409, "exists"},
 	{errNotEmpty, 409, "not_empty"},
-	{syscall.ENOTEMPTY, 409, "not_empty"},
 	{errOpaque, 409, "opaque"},
 	{errNotFolder, 400, "not_a_folder"},
 	{errIsFolder, 400, "is_a_folder"},
 	{errSize, 400, "size_mismatch"},
 	{errBadParam, 400, "bad_request"},
 	{tree.ErrBadPath, 400, "bad_path"},
-	{syscall.EINVAL, 400, "bad_path"},
-	{syscall.ENAMETOOLONG, 400, "bad_path"},
-}
+}, osErrRows...)
 
 func fail(w http.ResponseWriter, err error) {
 	var pe precondError
@@ -346,7 +344,7 @@ func (s *Server) identity() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return strings.TrimSpace(string(b)) + ":" + strconv.FormatUint(inode(fdSt), 10), nil
+	return strings.TrimSpace(string(b)) + ":" + strconv.FormatUint(tree.FileID(fdSt, s.abs), 10), nil
 }
 
 // Init creates .tailbox/id if it is missing. Two servers racing agree on one id:
@@ -359,6 +357,7 @@ func (s *Server) Init() error {
 	if err := s.root.MkdirAll(".tailbox", 0o755); err != nil {
 		return err
 	}
+	platform.HideFolder(filepath.Join(s.abs, ".tailbox"))
 	if _, err := s.root.Stat(".tailbox/id"); err == nil {
 		return nil
 	}
@@ -403,10 +402,10 @@ func (s *Server) locked(fn func() error) error {
 		}
 		s.lock = f
 	}
-	// ponytail: a filesystem without flock (some FUSE mounts) falls back to the
-	// in-process mutex only; two helpers on such a folder could then race.
-	if err := syscall.Flock(int(s.lock.Fd()), syscall.LOCK_EX); err == nil {
-		defer syscall.Flock(int(s.lock.Fd()), syscall.LOCK_UN)
+	// ponytail: a filesystem without file locks (some FUSE mounts) falls back to
+	// the in-process mutex only; two helpers on such a folder could then race.
+	if err := lockFile(s.lock); err == nil {
+		defer unlockFile(s.lock)
 	}
 	err := fn()
 	s.gen.Add(1)
@@ -479,20 +478,14 @@ func (s *Server) stat(key, disk string) (*tree.Entry, fs.FileInfo, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	id := tree.FileID(fi, filepath.Join(s.abs, disk))
 	switch {
 	case fi.Mode().IsRegular():
-		return &tree.Entry{Path: key, Kind: tree.File, Size: fi.Size(), Mtime: fi.ModTime().UnixNano(), Ino: inode(fi)}, fi, nil
+		return &tree.Entry{Path: key, Kind: tree.File, Size: fi.Size(), Mtime: fi.ModTime().UnixNano(), Ino: id}, fi, nil
 	case fi.IsDir():
-		return &tree.Entry{Path: key, Kind: tree.Dir, Ino: inode(fi)}, fi, nil
+		return &tree.Entry{Path: key, Kind: tree.Dir, Ino: id}, fi, nil
 	}
 	return nil, nil, errOpaque
-}
-
-func inode(fi fs.FileInfo) uint64 {
-	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-		return uint64(st.Ino)
-	}
-	return 0
 }
 
 func (s *Server) matches(cond string, cur *tree.Entry, disk string) bool {

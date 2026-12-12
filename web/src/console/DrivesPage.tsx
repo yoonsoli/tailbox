@@ -10,6 +10,7 @@ import {Plus} from 'lucide-react';
 import {navigate} from '../lib/useHashRoute';
 import {DriveCard} from './DriveCard';
 import type {Status} from '../api/types';
+import {terms} from '../lib/platform';
 
 export function DrivesPage({status, refresh}: {status: Status | null; refresh: () => void}) {
   const drives = status?.drives;
@@ -27,7 +28,7 @@ export function DrivesPage({status, refresh}: {status: Status | null; refresh: (
             <StackItem size="fill">
               <VStack gap={0.5}>
                 <Heading level={1}>드라이브</Heading>
-                <Text type="supporting">서버와 다른 Mac의 폴더가 Finder 안의 평범한 폴더처럼 열려요.</Text>
+                <Text type="supporting">서버와 다른 컴퓨터의 폴더가 {terms.fileManager} 안의 평범한 폴더처럼 열려요.</Text>
               </VStack>
             </StackItem>
             {!isEmpty && <Button label="드라이브 추가" variant="primary" icon={<Icon icon={Plus} />} onClick={add} />}
@@ -46,7 +47,7 @@ export function DrivesPage({status, refresh}: {status: Status | null; refresh: (
             <Center height="100%">
               <EmptyState
                 title="첫 드라이브를 연결해 보세요"
-                description="연구실 서버나 내 다른 Mac의 폴더를 이 Mac에 그대로 가져와요. 파일은 이 Mac에 있어서 바로 열리고, 바뀐 내용은 뒤에서 알아서 맞춰져요."
+                description={`연구실 서버나 내 다른 컴퓨터의 폴더를 이 ${terms.computer}에 그대로 가져와요. 파일은 이 ${terms.computer}에 있어서 바로 열리고, 바뀐 내용은 뒤에서 알아서 맞춰져요.`}
                 actions={<Button label="드라이브 추가" variant="primary" size="lg" icon={<Icon icon={Plus} />} onClick={add} />}
               />
             </Center>

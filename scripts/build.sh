@@ -2,7 +2,7 @@
 DEFAULT_ICON=8-saturn # an icon-<variant>.svg name in brand/v5: the app icon until the user picks one, and every web icon
 #   VERSION=0.1.0     version stamped into the engine and Info.plist
 #   SKIP_WEB=1        reuse core/webdist
-#   SKIP_GO=1         reuse the engine binaries in dist/build
+#   SKIP_GO=1         reuse the engine binaries in dist/build and skip the Windows zips
 #   STUB_ENGINE=1     package macos/dev/stub-engine.py as the engine (implies SKIP_WEB and SKIP_GO)
 #   DEBUG=1           debug Swift build (web inspector enabled)
 set -euo pipefail
@@ -52,9 +52,35 @@ engine() {
   lipo -create -output "$B/tailbox-darwin-universal" "$B/tailbox-darwin-amd64" "$B/tailbox-darwin-arm64"
 }
 
+# TailBox.exe (GUI, no arguments starts the tray app) and tailbox-cli.exe (console)
+# from the same source, both with the app icon and manifest, plus the SSH helpers for Linux and macOS servers.
+windows() {
+  local arch dir cpu
+  for arch in amd64 arm64; do
+    dir=$B/windows-$arch
+    rm -rf "$dir" "$DIST/TailBox-windows-$arch.zip"
+    mkdir -p "$dir/remote"
+    (cd "$ROOT/core/cmd/tailbox" && go run github.com/akavel/rsrc@v0.10.2 -arch "$arch" \
+      -ico "$ROOT/windows/TailBox.ico" -manifest "$ROOT/windows/TailBox.exe.manifest" -o "rsrc_windows_$arch.syso")
+    (cd "$ROOT/core" &&
+      CGO_ENABLED=0 GOOS=windows GOARCH=$arch go build -trimpath -ldflags "-H=windowsgui -s -w -X main.version=$VERSION" \
+        -o "$dir/TailBox.exe" ./cmd/tailbox &&
+      CGO_ENABLED=0 GOOS=windows GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=$VERSION" \
+        -o "$dir/tailbox-cli.exe" ./cmd/tailbox)
+    cp "$B/tailbox-linux-amd64" "$B/tailbox-linux-arm64" "$B/tailbox-darwin-universal" "$dir/remote/"
+    cpu=x86-64
+    [[ $arch == arm64 ]] && cpu=Aarch64
+    file "$dir/TailBox.exe" | grep -q "PE32+ executable (GUI) $cpu"
+    file "$dir/tailbox-cli.exe" | grep -q "PE32+ executable (console) $cpu"
+    (cd "$dir" && zip -qrX "$DIST/TailBox-windows-$arch.zip" TailBox.exe tailbox-cli.exe remote)
+  done
+}
+
 icon() {
   swiftc -O "$ROOT/macos/make-icon.swift" -o "$B/make-icon"
   "$B/make-icon" menubar "$ROOT/brand/v5/glyph.svg" "$B"
+  "$B/make-icon" tray "$ROOT/brand/v5/glyph.svg" "$ROOT/core/internal/winshell/icons"
+  "$B/make-icon" ico "$ROOT/brand/v5/icon-$DEFAULT_ICON.svg" "$ROOT/windows/TailBox.ico"
   "$B/make-icon" web "$ROOT/brand/v5/icon-$DEFAULT_ICON.svg" "$ROOT/web/public"
   for svg in "$ROOT"/brand/v5/icon-*.svg; do
     local name=${svg##*/icon-}
@@ -131,6 +157,7 @@ dmg() {
 step "icon (brand/v5/*.svg)" icon
 if [[ -n ${SKIP_WEB:-} ]]; then echo "skip  web"; else step "web (web/dist -> core/webdist)" web; fi
 if [[ -n ${SKIP_GO:-} ]]; then echo "skip  engine"; else step "engine (darwin universal, linux amd64+arm64)" engine; fi
+if [[ -n ${SKIP_GO:-} ]]; then echo "skip  windows"; else step "windows $DIST/TailBox-windows-{amd64,arm64}.zip" windows; fi
 step "shell (x86_64 + arm64)" shell
 step "assemble $APP" assemble
 step "sign (ad hoc)" sign

@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"tailbox/internal/platform"
 	"tailbox/internal/remote"
 	"tailbox/internal/server"
 	"tailbox/internal/syncer"
@@ -37,8 +38,9 @@ type Options struct {
 	Ready     io.Writer // receives the one TAILBOX_READY line
 }
 
-// DefaultConfigDir is ~/Library/Application Support/TailBox on macOS and
-// ~/.config/tailbox elsewhere. TAILBOX_CONFIG_DIR overrides it.
+// DefaultConfigDir is ~/Library/Application Support/TailBox on macOS,
+// %AppData%\TailBox on Windows, and ~/.config/tailbox elsewhere.
+// TAILBOX_CONFIG_DIR overrides it.
 func DefaultConfigDir() string {
 	if d := os.Getenv("TAILBOX_CONFIG_DIR"); d != "" {
 		return d
@@ -47,7 +49,7 @@ func DefaultConfigDir() string {
 	if err != nil {
 		base = filepath.Join(os.Getenv("HOME"), ".config")
 	}
-	if runtime.GOOS == "darwin" {
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
 		return filepath.Join(base, "TailBox")
 	}
 	return filepath.Join(base, "tailbox")
@@ -424,7 +426,7 @@ func infoOf(st *tailscale.Status, err error) tsInfo {
 	}
 	info := tsInfo{Running: st.Running, Self: &tsSelf{st.Self.Name, st.Self.DNSName, st.Self.IP, st.Self.User}}
 	if !st.Running {
-		msg := "Tailscale이 꺼져 있어요 (" + st.BackendState + "). 메뉴 막대의 Tailscale에서 연결하세요."
+		msg := "Tailscale이 꺼져 있어요 (" + st.BackendState + "). " + platform.Tray + "의 Tailscale에서 연결하세요."
 		info.Error = &msg
 	}
 	return info
@@ -690,7 +692,7 @@ func (e *Engine) openTrash(r *http.Request) (any, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
-	return map[string]bool{"ok": true}, openInFinder(r.Context(), dir)
+	return map[string]bool{"ok": true}, revealPath(r.Context(), dir)
 }
 
 func (e *Engine) driveSpeedtest(r *http.Request) (any, error) {
@@ -791,5 +793,5 @@ func expandHome(p string) string {
 
 func within(p, root string) bool {
 	rel, err := filepath.Rel(root, p)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, "../")
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }

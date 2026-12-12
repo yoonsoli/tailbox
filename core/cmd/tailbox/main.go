@@ -30,8 +30,8 @@ import (
 
 var version = "dev"
 
-const usage = `TailBox: 서버나 다른 Mac의 폴더를 이 컴퓨터의 폴더와 양방향 동기화합니다.
-TailBox keeps a local folder in two-way sync with a folder on a server or another Mac.
+const usage = `TailBox: 서버나 다른 컴퓨터의 폴더를 이 컴퓨터의 폴더와 양방향 동기화합니다.
+TailBox keeps a local folder in two-way sync with a folder on a server or another computer.
 
 사용법 / Usage:
   tailbox sync LOCAL REMOTE [--once] [--yes]   동기화 (Ctrl-C로 멈춤) / sync until Ctrl-C
@@ -46,13 +46,14 @@ TailBox keeps a local folder in two-way sync with a folder on a server or anothe
   tailbox serve [--port N | --unix PATH] [--token-stdin] [--read-only]
                 [--tailscale-identity --allow-user LOGIN] ROOT
                                                드라이브 서버 (보통 직접 쓰지 않음) / drive server
-  tailbox app  --listen ADDR                   Mac 앱용 엔진 / engine for the Mac app
+  tailbox app  --listen ADDR                   앱용 엔진 / engine for the desktop app
   tailbox version
 
 REMOTE:
   host:/abs/path            ~/.ssh/config 별칭 또는 [user@]host (scp와 같음)
   ssh://[user@]host[:port]/abs/path
-  https://peer.tailnet.ts.net:10443[/path]    tailbox share로 공유된 Mac
+  https://peer.tailnet.ts.net:10443[/path]    tailbox share로 공유된 컴퓨터
+  http://127.0.0.1:N[/path]                   tailbox serve --port N (TAILBOX_TOKEN을 양쪽에 똑같이)
 
   ls/get/put에서 경로는 파일이나 폴더 자체입니다. put의 대상이 '/'로 끝나면 그 폴더 안에 같은 이름으로 올립니다.
   For ls/get/put the path names the file or folder itself; a put target ending in '/' keeps the local name.
@@ -70,6 +71,9 @@ func main() {
 		return
 	}
 	if len(os.Args) < 2 {
+		if startShell() {
+			return
+		}
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
 	}
@@ -159,9 +163,9 @@ func cmdServe(args []string) error {
 
 	var ln net.Listener
 	if *unixPath != "" {
-		old := syscall.Umask(0o177)
+		old := umask(0o177)
 		ln, err = net.Listen("unix", *unixPath)
-		syscall.Umask(old)
+		umask(old)
 		if err == nil {
 			defer os.Remove(*unixPath)
 			err = os.Chmod(*unixPath, 0o600)
@@ -224,8 +228,18 @@ func cmdShare(args []string) error {
 	return sh.Stop(context.Background())
 }
 
-func target(arg string) (remote.Spec, string, error) {
+// parseRemote reads REMOTE. A URL reaching a plain `tailbox serve` takes its
+// token from TAILBOX_TOKEN, as serve does.
+func parseRemote(arg string) (remote.Spec, error) {
 	sp, err := remote.ParseSpec(arg)
+	if sp.Kind == "tailscale" {
+		sp.Token = os.Getenv("TAILBOX_TOKEN")
+	}
+	return sp, err
+}
+
+func target(arg string) (remote.Spec, string, error) {
+	sp, err := parseRemote(arg)
 	if err != nil {
 		return sp, "", err
 	}
@@ -249,7 +263,7 @@ func cmdLs(args []string) error {
 	arg := parse(fs, args, 1, "REMOTE")[0]
 	ctx, stop := signalContext()
 	defer stop()
-	sp, err := remote.ParseSpec(arg)
+	sp, err := parseRemote(arg)
 	if err != nil {
 		return err
 	}
@@ -399,7 +413,7 @@ func cmdSpeedtest(args []string) error {
 	arg := parse(fs, args, 1, "REMOTE [--mib 16]")[0]
 	ctx, stop := signalContext()
 	defer stop()
-	sp, err := remote.ParseSpec(arg)
+	sp, err := parseRemote(arg)
 	if err != nil {
 		return err
 	}
@@ -435,7 +449,7 @@ func cmdSync(args []string) error {
 	once := fs.Bool("once", false, "run one cycle and exit")
 	yes := fs.Bool("yes", false, "carry out large deletions without asking")
 	pos := parse(fs, args, 2, "LOCAL REMOTE [--once] [--yes]")
-	sp, err := remote.ParseSpec(pos[1])
+	sp, err := parseRemote(pos[1])
 	if err != nil {
 		return err
 	}

@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"golang.org/x/text/unicode/norm"
@@ -36,7 +35,7 @@ func (f *fakeRemote) id() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%s:%d", strings.TrimSpace(string(b)), fi.Sys().(*syscall.Stat_t).Ino), nil
+	return fmt.Sprintf("%s:%d", strings.TrimSpace(string(b)), tree.FileID(fi, f.root)), nil
 }
 
 func (f *fakeRemote) Ping(context.Context) (remote.Info, error) {
@@ -92,7 +91,7 @@ func (f *fakeRemote) stat(key string) (*tree.Entry, string) {
 	if err != nil {
 		return nil, d
 	}
-	e, _ := entryOf(key, fi)
+	e, _ := entryOf(key, fi, d)
 	return e, d
 }
 

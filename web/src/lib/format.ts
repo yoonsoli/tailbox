@@ -1,4 +1,5 @@
 import type {RemoteSpec} from '../api/types';
+import {terms} from './platform.ts';
 
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
 
@@ -61,7 +62,7 @@ export function baseName(path: string): string {
 }
 
 export function defaultLocal(name: string): string {
-  return `~/TailBox/${name || '새 드라이브'}`;
+  return `${terms.driveRoot}${name || '새 드라이브'}`;
 }
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|heic|avif|svg)$/i;

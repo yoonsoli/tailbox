@@ -278,7 +278,7 @@ export default function FilesApp(props: {
                 <EmptyState
                   icon={<Icon icon={Folder} size="lg" color="secondary" />}
                   title="빈 폴더예요"
-                  description={readOnly ? '이 폴더에는 아직 파일이 없어요.' : '파일을 올리면 공유한 Mac의 이 폴더에 바로 저장돼요.'}
+                  description={readOnly ? '이 폴더에는 아직 파일이 없어요.' : '파일을 올리면 공유한 컴퓨터의 이 폴더에 바로 저장돼요.'}
                   actions={
                     readOnly ? undefined : (
                       <Button label="파일 올리기" variant="primary" icon={<Icon icon={Upload} />} onClick={() => pickerRef.current?.click()} />
@@ -377,7 +377,7 @@ export default function FilesApp(props: {
         isOpen={dialog.kind === 'delete'}
         onOpenChange={open => !open && setDialog({kind: 'none'})}
         title={dialog.kind === 'delete' ? `‘${dialog.entry.name}’ ${dialog.entry.t === 'd' ? '폴더를' : '파일을'} 삭제할까요?` : ''}
-        description={`${name}의 휴지통(.tailbox/trash)으로 옮겨져서, 필요하면 그 Mac에서 되살릴 수 있어요.${
+        description={`${name}의 휴지통(.tailbox/trash)으로 옮겨져서, 필요하면 그 컴퓨터에서 되살릴 수 있어요.${
           dialog.kind === 'delete' && dialog.entry.t === 'd' ? ' 폴더 안의 파일도 함께 옮겨져요.' : ''
         }`}
         cancelLabel="취소"

@@ -13,9 +13,9 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"time"
 
+	"tailbox/internal/platform"
 	"tailbox/internal/remote"
 	"tailbox/internal/tree"
 )
@@ -378,7 +378,7 @@ func (s *Syncer) sync(ctx context.Context) (att *Attention, opErr, err error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	rootIno := inode(rootInfo)
+	rootIno := tree.FileID(rootInfo, s.cfg.Local)
 
 	s.mu.Lock()
 	if s.resetReq {
@@ -469,13 +469,6 @@ func (s *Syncer) sync(ctx context.Context) (att *Attention, opErr, err error) {
 	return nil, opErr, nil
 }
 
-func inode(fi fs.FileInfo) uint64 {
-	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-		return uint64(st.Ino)
-	}
-	return 0
-}
-
 // identify compares both roots with the ids recorded when the drive was made.
 // Only a new drive calls Init, so a remote that lost its id is never re-created by accident.
 func (s *Syncer) identify(ctx context.Context, root *os.Root, rootIno uint64) (*Attention, error) {
@@ -485,6 +478,7 @@ func (s *Syncer) identify(ctx context.Context, root *os.Root, rootIno uint64) (*
 		if err := ensureLocalID(root); err != nil {
 			return nil, err
 		}
+		platform.HideFolder(filepath.Join(s.cfg.Local, ".tailbox"))
 		info, err = s.rem.Init(ctx)
 	} else {
 		info, err = s.rem.Ping(ctx)
@@ -544,7 +538,8 @@ func caseInsensitive(root *os.Root) bool {
 }
 
 // remoteTree fetches the remote listing (304 reuses the last one). Entries
-// with paths this side cannot represent become opaque, never absent.
+// with paths this side cannot represent or store (12:30.log on Windows)
+// become opaque, never absent.
 func (s *Syncer) remoteTree(ctx context.Context) (tree.Tree, error) {
 	s.mu.Lock()
 	etag := s.etag
@@ -562,7 +557,7 @@ func (s *Syncer) remoteTree(ctx context.Context) (tree.Tree, error) {
 	t := make(tree.Tree, len(res.Entries))
 	opaque := slices.Clone(res.Opaque)
 	for _, e := range res.Entries {
-		if p, err := tree.Clean(e.Path); err != nil || p != e.Path || p == "" || e.Kind != tree.File && e.Kind != tree.Dir {
+		if p, err := tree.Clean(e.Path); err != nil || p != e.Path || p == "" || e.Kind != tree.File && e.Kind != tree.Dir || !tree.Storable(p) {
 			opaque = append(opaque, e.Path)
 			continue
 		}
@@ -705,7 +700,7 @@ func holdsEqual(a, b *Hold) bool {
 func holdAttention(h *Hold) *Attention {
 	where := "서버에서"
 	if h.Side == "local" {
-		where = "이 Mac에서"
+		where = platform.ThisComputer + "에서"
 	}
 	return &Attention{Kind: "deletes", Message: fmt.Sprintf("파일 %d개를 %s 지우려고 합니다. 확인해 주세요", h.Files, where)}
 }

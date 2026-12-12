@@ -17,18 +17,19 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"tailbox/internal/platform"
 )
 
 var ErrNotInstalled = errors.New("Tailscale이 설치되어 있지 않아요")
 
-// CLI finds the tailscale command: on PATH, else inside the Mac app.
+// CLI finds the tailscale command: on PATH, else where the Tailscale app installs it.
 func CLI() (string, error) {
 	if p, err := exec.LookPath("tailscale"); err == nil {
 		return p, nil
 	}
-	const app = "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
-	if _, err := os.Stat(app); err == nil {
-		return app, nil
+	if _, err := os.Stat(installedCLI()); err == nil {
+		return installedCLI(), nil
 	}
 	return "", ErrNotInstalled
 }
@@ -39,7 +40,7 @@ func run(ctx context.Context, args ...string) ([]byte, error) {
 		return nil, err
 	}
 	var out, errb bytes.Buffer
-	cmd := exec.CommandContext(ctx, cli, args...)
+	cmd := platform.Hide(exec.CommandContext(ctx, cli, args...))
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {
 		msg := strings.TrimSpace(errb.String())

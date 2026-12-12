@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"tailbox/internal/platform"
 	"tailbox/internal/tailscale"
 )
 
@@ -81,9 +83,9 @@ func TestVerdictNamesTheLimiter(t *testing.T) {
 		want string
 	}{
 		{SpeedResult{DownMBps: 11.4, UpMBps: 11.1, RTTms: 2, Path: "direct", Kind: "ssh"}, "서버 회선이 약 100Mbps"},
-		{SpeedResult{DownMBps: 11.4, UpMBps: 11.1, RTTms: 2, Path: "direct", Kind: "tailscale"}, "상대 Mac 회선이 약 100Mbps"},
+		{SpeedResult{DownMBps: 11.4, UpMBps: 11.1, RTTms: 2, Path: "direct", Kind: "tailscale"}, "상대 컴퓨터 회선이 약 100Mbps"},
 		{SpeedResult{DownMBps: 3, UpMBps: 3, RTTms: 40, Path: "relay", Kind: "ssh"}, "릴레이(DERP)"},
-		{SpeedResult{DownMBps: 60, UpMBps: 8, RTTms: 3, Path: "direct"}, "이 Mac 쪽 업로드"},
+		{SpeedResult{DownMBps: 60, UpMBps: 8, RTTms: 3, Path: "direct"}, platform.ThisComputer + " 쪽 업로드"},
 		{SpeedResult{DownMBps: 110, UpMBps: 105, RTTms: 1, Path: "direct"}, "1Gbps급"},
 		{SpeedResult{DownMBps: 4, UpMBps: 4, RTTms: 120, Path: "direct"}, "왕복 지연"},
 	} {
@@ -145,9 +147,10 @@ func TestShareAPINeverReturnsThePasswordHash(t *testing.T) {
 		e.ServeHTTP(w, req)
 		return w.Code, w.Body.String()
 	}
-	folder := t.TempDir()
+	folderJSON, _ := json.Marshal(t.TempDir())
+	folder := string(folderJSON)
 	share := func(public string) string {
-		return `{"enabled":true,"folder":"` + folder + `","allowUsers":[],"public":` + public + `}`
+		return `{"enabled":true,"folder":` + folder + `,"allowUsers":[],"public":` + public + `}`
 	}
 	if code, b := post(share(`{"enabled":true,"password":"short"}`)); code != 400 {
 		t.Fatalf("a password under 8 characters: %d %s", code, b)
@@ -155,7 +158,7 @@ func TestShareAPINeverReturnsThePasswordHash(t *testing.T) {
 	if code, b := post(share(`{"enabled":true,"password":""}`)); code != 400 {
 		t.Fatalf("public link with no password ever set: %d %s", code, b)
 	}
-	code, b := post(`{"enabled":false,"folder":"` + folder + `","public":{"enabled":true,"password":"correct horse"}}`)
+	code, b := post(`{"enabled":false,"folder":` + folder + `,"public":{"enabled":true,"password":"correct horse"}}`)
 	if code != 200 || !strings.Contains(b, `"public":{"enabled":false,"hasPassword":true}`) {
 		t.Fatalf("share off keeps the public link off but stores the password: %d %s", code, b)
 	}

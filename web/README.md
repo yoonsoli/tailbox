@@ -1,6 +1,8 @@
 # TailBox web UI
 
-One bundle, two screens. `GET /api/whoami` decides: `console` (the Mac app's WKWebView, engine control API) or `files` (a sharing Mac's drive server, mostly iPhone Safari). The contract is `docs/DESIGN.md`; its wire types live in `src/api/types.ts`.
+One bundle, two screens. `GET /api/whoami` decides: `console` (the Mac app's WKWebView or the Windows app's Edge window, engine control API) or `files` (a sharing computer's drive server, mostly iPhone Safari). The contract is `docs/DESIGN.md`; its wire types live in `src/api/types.ts`.
+
+The console names things the way the engine's own OS does (Finder or 파일 탐색기, 이 Mac or 이 PC). `src/lib/platform.ts` reads the platform once from the user agent and holds every such term in one table. Add a term there rather than branching in a component. The files screen never knows the host's OS, so it says 컴퓨터.
 
 Built with Astryx (`@astryxdesign/core`, Neutral theme). Run `npx astryx --help` before adding UI.
 

@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"tailbox/internal/platform"
 	"tailbox/internal/remote"
 	"tailbox/internal/tailscale"
 	"tailbox/internal/tree"
@@ -232,9 +233,9 @@ func (e *Engine) tailscaleStep(ctx context.Context, host string) (string, string
 	onTailnet := tailscale.IsTailnetIP(host) || strings.HasSuffix(strings.TrimSuffix(host, "."), ".ts.net")
 	switch {
 	case err != nil && onTailnet:
-		return "", "이 Mac에 Tailscale을 설치하고 로그인하세요.", err
+		return "", platform.ThisComputer + "에 Tailscale을 설치하고 로그인하세요.", err
 	case err == nil && !st.Running && onTailnet:
-		return "꺼져 있어요 (" + st.BackendState + ")", "메뉴 막대의 Tailscale 아이콘에서 연결을 켜세요.", errors.New("tailscale stopped")
+		return "꺼져 있어요 (" + st.BackendState + ")", platform.Tray + "의 Tailscale 아이콘에서 연결을 켜세요.", errors.New("tailscale stopped")
 	case !onTailnet:
 		return "Tailscale을 거치지 않는 주소예요", "", nil
 	}
@@ -336,11 +337,11 @@ func (e *Engine) testShare(ctx context.Context, sp remote.Spec, res *testResult)
 				if st, _ := e.ts.get(ctx, time.Minute); st != nil {
 					who = st.Self.User
 				}
-				return "", "공유한 Mac의 TailBox에서 " + who + "을(를) 허용 목록에 추가하세요.", err
+				return "", "공유한 컴퓨터의 TailBox에서 " + who + "을(를) 허용 목록에 추가하세요.", err
 			case errors.Is(err, remote.ErrNotInitialized):
-				return "공유 폴더가 아직 준비되지 않았어요", "공유한 Mac에서 공유를 껐다 다시 켜세요.", err
+				return "공유 폴더가 아직 준비되지 않았어요", "공유한 컴퓨터에서 공유를 껐다 다시 켜세요.", err
 			case err != nil:
-				return "", "그 주소에서 TailBox가 응답하지 않아요. 상대 Mac에서 'TailBox 공유'가 켜져 있는지 확인하세요.", err
+				return "", "그 주소에서 TailBox가 응답하지 않아요. 상대 컴퓨터에서 'TailBox 공유'가 켜져 있는지 확인하세요.", err
 			}
 			res.Home, res.SuggestedPath = "/", "/"
 			return "TailBox " + info.Version + " · " + info.Name, "", nil
