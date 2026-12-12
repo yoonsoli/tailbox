@@ -57,13 +57,15 @@ trap {
   Shot 'failure.png'
   Write-Host "      TailBox.exe running: $(@(Get-Process TailBox -ErrorAction SilentlyContinue).Count)"
   Write-Host "      engine.log:`n$(Log-Tail)"
+  if ($sshdLog -and (Test-Path $sshdLog)) { Write-Host "      sshd:`n$(Get-Content -Raw $sshdLog)" }
   exit 1
 }
 
 if ($WslPassword) {
   $env:PATH = "$env:SystemRoot\System32\OpenSSH;$env:PATH" # not Git's ssh.exe
   Write-Host "      $(& ssh -V 2>&1)"
-  Start-Process wsl.exe -ArgumentList '-u', 'root', '--', 'sh', '-c', 'mkdir -p /run/sshd && exec /usr/sbin/sshd -D -e' -WindowStyle Hidden
+  $sshdLog = Join-Path ([IO.Path]::GetTempPath()) 'tailbox-smoke-sshd.log'
+  Start-Process wsl.exe -ArgumentList '-u root -- sh -c "mkdir -p /run/sshd && exec /usr/sbin/sshd -D -e"' -WindowStyle Hidden -RedirectStandardError $sshdLog
 }
 
 # Show every notification-area icon, so the screenshot can show TailBox's.
