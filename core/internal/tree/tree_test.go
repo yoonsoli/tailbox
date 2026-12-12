@@ -3,6 +3,7 @@ package tree
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"golang.org/x/text/unicode/norm"
@@ -67,7 +68,8 @@ func TestScanNFDAndUnreadable(t *testing.T) {
 	if _, ok := s.Entries[".DS_Store"]; ok {
 		t.Error(".DS_Store must be ignored")
 	}
-	if os.Geteuid() != 0 && s.Known("locked/secret") { // root reads through chmod 0
+	// root reads through chmod 0, and on Windows chmod 0 only sets the read-only flag.
+	if os.Geteuid() != 0 && runtime.GOOS != "windows" && s.Known("locked/secret") {
 		t.Error("children of unreadable dirs must be unknown")
 	}
 	os.Symlink("/etc", filepath.Join(root, "link"))

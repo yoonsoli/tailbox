@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -145,9 +146,10 @@ func TestShareAPINeverReturnsThePasswordHash(t *testing.T) {
 		e.ServeHTTP(w, req)
 		return w.Code, w.Body.String()
 	}
-	folder := t.TempDir()
+	folderJSON, _ := json.Marshal(t.TempDir())
+	folder := string(folderJSON)
 	share := func(public string) string {
-		return `{"enabled":true,"folder":"` + folder + `","allowUsers":[],"public":` + public + `}`
+		return `{"enabled":true,"folder":` + folder + `,"allowUsers":[],"public":` + public + `}`
 	}
 	if code, b := post(share(`{"enabled":true,"password":"short"}`)); code != 400 {
 		t.Fatalf("a password under 8 characters: %d %s", code, b)
@@ -155,7 +157,7 @@ func TestShareAPINeverReturnsThePasswordHash(t *testing.T) {
 	if code, b := post(share(`{"enabled":true,"password":""}`)); code != 400 {
 		t.Fatalf("public link with no password ever set: %d %s", code, b)
 	}
-	code, b := post(`{"enabled":false,"folder":"` + folder + `","public":{"enabled":true,"password":"correct horse"}}`)
+	code, b := post(`{"enabled":false,"folder":` + folder + `,"public":{"enabled":true,"password":"correct horse"}}`)
 	if code != 200 || !strings.Contains(b, `"public":{"enabled":false,"hasPassword":true}`) {
 		t.Fatalf("share off keeps the public link off but stores the password: %d %s", code, b)
 	}

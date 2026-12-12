@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"tailbox/internal/platform"
 	"tailbox/internal/remote"
 )
 
@@ -80,7 +81,7 @@ func (e *Engine) installKey(r *http.Request) (any, error) {
 	key := filepath.Join(homeDir(), ".ssh", "tailbox_ed25519")
 	if _, err := os.Stat(key); err != nil {
 		os.MkdirAll(filepath.Dir(key), 0o700)
-		if out, err := exec.CommandContext(r.Context(), "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "tailbox@"+Hostname(), "-f", key).CombinedOutput(); err != nil {
+		if out, err := platform.Hide(exec.CommandContext(r.Context(), "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "tailbox@"+Hostname(), "-f", key)).CombinedOutput(); err != nil {
 			return nil, fmt.Errorf("SSH 키를 만들지 못했어요: %s", strings.TrimSpace(string(out)))
 		}
 	}
@@ -111,7 +112,7 @@ func (e *Engine) installKey(r *http.Request) (any, error) {
 	script := "umask 077; mkdir -p ~/.ssh && touch ~/.ssh/authorized_keys && { grep -qxF " + q + " ~/.ssh/authorized_keys || echo " + q + " >> ~/.ssh/authorized_keys; }"
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "ssh", append(args, "--", body.Host, script)...)
+	cmd := platform.Hide(exec.CommandContext(ctx, "ssh", append(args, "--", body.Host, script)...))
 	cmd.Env = append(os.Environ(),
 		"SSH_ASKPASS="+exe, "SSH_ASKPASS_REQUIRE=force", "DISPLAY=:0",
 		"TAILBOX_ASKPASS=1", "TAILBOX_ASKPASS_PASSWORD="+body.Password,

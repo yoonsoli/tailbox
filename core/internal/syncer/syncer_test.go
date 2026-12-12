@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -544,6 +545,9 @@ func TestUnreadableLocalDirNeverDeletesRemote(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root reads through chmod 0")
 	}
+	if runtime.GOOS == "windows" {
+		t.Skip("chmod 0 cannot make a folder unreadable on Windows; only an ACL can")
+	}
 	eachBackend(t, func(t *testing.T, h *harness) {
 		write(t, filepath.Join(h.local, "locked", "a.txt"), "a")
 		write(t, filepath.Join(h.local, "locked", "sub", "b.txt"), "b")
@@ -636,6 +640,42 @@ func TestCaseFoldCollisionsAreSkipped(t *testing.T) {
 	}
 }
 
+func TestNamesThisComputerCannotStoreAreSkipped(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("only Windows refuses names such as 12:30:00.log")
+	}
+	h := newHarness(t, backends[0])
+	write(t, filepath.Join(h.rdir, "logs", "ok.log"), "kept")
+	write(t, filepath.Join(h.rdir, "a.txt"), "the real a.txt")
+	mt := time.Unix(1_700_000_000, 0).UnixNano()
+	h.p.extraTree = []tree.Entry{
+		{Path: "logs/12:30:00.log", Kind: tree.File, Size: 3, Mtime: mt},
+		{Path: "a.txt.", Kind: tree.File, Size: 5, Mtime: mt}, // Windows would write this to a.txt
+		{Path: "CON", Kind: tree.Dir},
+		{Path: "CON/inside.txt", Kind: tree.File, Size: 1, Mtime: mt},
+	}
+	h.sync()
+	if got := files(t, h.local); !maps.Equal(got, map[string]string{"logs": "/", "logs/ok.log": "kept", "a.txt": "the real a.txt"}) {
+		t.Fatalf("names Windows cannot store must be skipped, never aliased: local %v", got)
+	}
+	st := h.s.Status()
+	for _, p := range []string{"logs/12:30:00.log", "a.txt.", "CON"} {
+		if !slices.Contains(st.Skipped, p) {
+			t.Errorf("Status.Skipped = %v, want %q", st.Skipped, p)
+		}
+	}
+	if st.State != Idle || len(st.Failures) != 0 {
+		t.Fatalf("a skipped name must not turn the drive red: %+v", st)
+	}
+
+	os.RemoveAll(filepath.Join(h.local, "logs"))
+	h.sync()
+	if got := files(t, h.rdir); got["logs"] != "/" || h.p.calls["delete"] != 1 {
+		t.Fatalf("deleting the local folder must delete only what it showed, and keep the server folder that still holds 12:30:00.log: remote %v, %d deletes", got, h.p.calls["delete"])
+	}
+	h.quiet()
+}
+
 func caseInsensitiveDir(t *testing.T, dir string) bool {
 	p := filepath.Join(dir, "Probe")
 	os.WriteFile(p, nil, 0o644)
@@ -719,8 +759,8 @@ func TestRunPausesAndResumes(t *testing.T) {
 }
 
 func TestTrashDir(t *testing.T) {
-	s := New(Config{Local: "/x/y"})
-	if s.TrashDir() != "/x/y/.tailbox/trash" {
+	s := New(Config{Local: filepath.FromSlash("/x/y")})
+	if s.TrashDir() != filepath.FromSlash("/x/y/.tailbox/trash") {
 		t.Fatal(s.TrashDir())
 	}
 }

@@ -37,8 +37,9 @@ type Options struct {
 	Ready     io.Writer // receives the one TAILBOX_READY line
 }
 
-// DefaultConfigDir is ~/Library/Application Support/TailBox on macOS and
-// ~/.config/tailbox elsewhere. TAILBOX_CONFIG_DIR overrides it.
+// DefaultConfigDir is ~/Library/Application Support/TailBox on macOS,
+// %AppData%\TailBox on Windows, and ~/.config/tailbox elsewhere.
+// TAILBOX_CONFIG_DIR overrides it.
 func DefaultConfigDir() string {
 	if d := os.Getenv("TAILBOX_CONFIG_DIR"); d != "" {
 		return d
@@ -47,7 +48,7 @@ func DefaultConfigDir() string {
 	if err != nil {
 		base = filepath.Join(os.Getenv("HOME"), ".config")
 	}
-	if runtime.GOOS == "darwin" {
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
 		return filepath.Join(base, "TailBox")
 	}
 	return filepath.Join(base, "tailbox")
@@ -791,5 +792,5 @@ func expandHome(p string) string {
 
 func within(p, root string) bool {
 	rel, err := filepath.Rel(root, p)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, "../")
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }

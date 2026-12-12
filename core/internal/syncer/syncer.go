@@ -536,7 +536,8 @@ func caseInsensitive(root *os.Root) bool {
 }
 
 // remoteTree fetches the remote listing (304 reuses the last one). Entries
-// with paths this side cannot represent become opaque, never absent.
+// with paths this side cannot represent or store (12:30.log on Windows)
+// become opaque, never absent.
 func (s *Syncer) remoteTree(ctx context.Context) (tree.Tree, error) {
 	s.mu.Lock()
 	etag := s.etag
@@ -554,7 +555,7 @@ func (s *Syncer) remoteTree(ctx context.Context) (tree.Tree, error) {
 	t := make(tree.Tree, len(res.Entries))
 	opaque := slices.Clone(res.Opaque)
 	for _, e := range res.Entries {
-		if p, err := tree.Clean(e.Path); err != nil || p != e.Path || p == "" || e.Kind != tree.File && e.Kind != tree.Dir {
+		if p, err := tree.Clean(e.Path); err != nil || p != e.Path || p == "" || e.Kind != tree.File && e.Kind != tree.Dir || !tree.Storable(p) {
 			opaque = append(opaque, e.Path)
 			continue
 		}

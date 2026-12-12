@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"tailbox/internal/platform"
 )
 
 // Version names the helper binary on SSH hosts. main sets it from -ldflags.
@@ -118,7 +120,7 @@ func expandHome(p string) string {
 }
 
 func runSSH(ctx context.Context, s Spec, stdin io.Reader, command string, extra ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, "ssh", append(s.sshArgs(extra...), command)...)
+	cmd := platform.Hide(exec.CommandContext(ctx, "ssh", append(s.sshArgs(extra...), command)...))
 	var out, errb bytes.Buffer
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, &out, &errb
 	if err := cmd.Run(); err != nil {
@@ -291,7 +293,7 @@ func StartTunnel(ctx context.Context, s Spec, p *Probe, name string) (Remote, er
 	args := s.sshArgs("-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3",
 		"-L", fmt.Sprintf("127.0.0.1:%d:%s", port, sock))
 	// Not CommandContext: the tunnel outlives the connect call and ends with Close.
-	cmd := exec.Command("ssh", append(args, serve)...)
+	cmd := platform.Hide(exec.Command("ssh", append(args, serve)...))
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -348,7 +350,7 @@ func StartTunnel(ctx context.Context, s Spec, p *Probe, name string) (Remote, er
 // ResolveSSH asks ssh for the effective host name and port after ~/.ssh/config.
 func ResolveSSH(ctx context.Context, s Spec) (host string, port int, err error) {
 	args := s.sshArgs()
-	cmd := exec.CommandContext(ctx, "ssh", append([]string{"-G"}, args...)...)
+	cmd := platform.Hide(exec.CommandContext(ctx, "ssh", append([]string{"-G"}, args...)...))
 	out, err := cmd.Output()
 	if err != nil {
 		return "", 0, err
