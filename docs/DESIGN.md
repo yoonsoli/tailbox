@@ -38,7 +38,7 @@ Windows has no separate shell process. `TailBox.exe` is the Go engine built for 
 - The notification-area icon uses `Shell_NotifyIcon`. A left click opens the console. The menu shows a status line, then TailBox 열기, 탐색기에서 열기 for each drive, 모두 일시정지 or 모두 재개, 로그인 시 자동 실행 and TailBox 종료.
 - The console opens in a chromeless Microsoft Edge app window instead of an embedded web view, so the build needs no WebView2 and no cgo. The console reads the platform from the user agent (`web/src/lib/platform.ts`) and names things the Windows way. The Appearance page stays Mac-only.
 - There is no file watcher. The engine's own 10 s rescan picks up local edits.
-- The release is a zip with `TailBox.exe`, `tailbox-cli.exe` (the terminal version) and `remote/` (the Linux helpers, which must stay next to the exe). Drives default to `%UserProfile%\TailBox\<name>`, the config to `%AppData%\TailBox`, the log to `%LocalAppData%\TailBox\engine.log` (rotated at 5 MB to `engine.log.1`). The Edge profile for the window lives in `%LocalAppData%\TailBox\edge`.
+- The release is a zip with `TailBox.exe`, `tailbox-cli.exe` (the terminal version) and `remote/` (the Linux and macOS SSH helpers, which must stay next to the exe). Drives default to `%UserProfile%\TailBox\<name>`, the config to `%AppData%\TailBox`, the log to `%LocalAppData%\TailBox\engine.log` (rotated at 5 MB to `engine.log.1`). The Edge profile for the window lives in `%LocalAppData%\TailBox\edge`.
 
 OS-specific code lives in per-OS files next to the code that needs it, selected by build constraints, not by runtime branches. The seam is:
 

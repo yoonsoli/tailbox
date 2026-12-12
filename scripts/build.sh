@@ -53,7 +53,7 @@ engine() {
 }
 
 # TailBox.exe (GUI, no arguments starts the tray app) and tailbox-cli.exe (console)
-# from the same source, both with the app icon and manifest, plus the SSH helpers.
+# from the same source, both with the app icon and manifest, plus the SSH helpers for Linux and macOS servers.
 windows() {
   local arch dir cpu
   for arch in amd64 arm64; do
@@ -67,7 +67,7 @@ windows() {
         -o "$dir/TailBox.exe" ./cmd/tailbox &&
       CGO_ENABLED=0 GOOS=windows GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=$VERSION" \
         -o "$dir/tailbox-cli.exe" ./cmd/tailbox)
-    cp "$B/tailbox-linux-amd64" "$B/tailbox-linux-arm64" "$dir/remote/"
+    cp "$B/tailbox-linux-amd64" "$B/tailbox-linux-arm64" "$B/tailbox-darwin-universal" "$dir/remote/"
     cpu=x86-64
     [[ $arch == arm64 ]] && cpu=Aarch64
     file "$dir/TailBox.exe" | grep -q "PE32+ executable (GUI) $cpu"
