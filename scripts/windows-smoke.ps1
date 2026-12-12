@@ -13,6 +13,7 @@ using System.Runtime.InteropServices;
 public static class W {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
 }
 '@
 
@@ -133,12 +134,16 @@ $st = Invoke-RestMethod "$base/api/status" -Headers $auth
 Check ($null -ne $st.version) 'engine still answers after the menu'
 
 $pick = Start-ThreadJob { param($u, $a) Invoke-RestMethod -Method Post "$u/api/pick-folder" -Headers $a } -ArgumentList $base, $auth
-$dialog = { Get-Process powershell -ErrorAction SilentlyContinue | Where-Object MainWindowTitle | Select-Object -First 1 }
+$dialog = {
+  $d = [W]::FindWindow('#32770', [NullString]::Value) # the standard dialog class
+  $owner = 0
+  if ($d -ne [IntPtr]::Zero) { [W]::GetWindowThreadProcessId($d, [ref]$owner) | Out-Null }
+  if ($owner -and (Get-Process -Id $owner).Name -eq 'powershell') { $d }
+}
 Wait-Until 30 'the folder dialog opened' { & $dialog }
 Start-Sleep 1
 Shot 'folder-dialog.png'
-(New-Object -ComObject WScript.Shell).AppActivate((& $dialog).Id) | Out-Null
-[System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+[W]::PostMessage((& $dialog), 0x0111, [IntPtr]2, [IntPtr]0) | Out-Null # WM_COMMAND IDCANCEL: its Cancel button
 $picked = $pick | Wait-Job -Timeout 20 | Receive-Job
 Check ($picked.cancelled -eq $true) "cancelling the folder dialog answers {cancelled: true} (got $($picked | ConvertTo-Json -Compress))"
 
