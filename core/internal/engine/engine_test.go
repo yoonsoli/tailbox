@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"tailbox/internal/platform"
 	"tailbox/internal/tailscale"
 )
 
@@ -82,9 +83,9 @@ func TestVerdictNamesTheLimiter(t *testing.T) {
 		want string
 	}{
 		{SpeedResult{DownMBps: 11.4, UpMBps: 11.1, RTTms: 2, Path: "direct", Kind: "ssh"}, "서버 회선이 약 100Mbps"},
-		{SpeedResult{DownMBps: 11.4, UpMBps: 11.1, RTTms: 2, Path: "direct", Kind: "tailscale"}, "상대 Mac 회선이 약 100Mbps"},
+		{SpeedResult{DownMBps: 11.4, UpMBps: 11.1, RTTms: 2, Path: "direct", Kind: "tailscale"}, "상대 컴퓨터 회선이 약 100Mbps"},
 		{SpeedResult{DownMBps: 3, UpMBps: 3, RTTms: 40, Path: "relay", Kind: "ssh"}, "릴레이(DERP)"},
-		{SpeedResult{DownMBps: 60, UpMBps: 8, RTTms: 3, Path: "direct"}, "이 Mac 쪽 업로드"},
+		{SpeedResult{DownMBps: 60, UpMBps: 8, RTTms: 3, Path: "direct"}, platform.ThisComputer + " 쪽 업로드"},
 		{SpeedResult{DownMBps: 110, UpMBps: 105, RTTms: 1, Path: "direct"}, "1Gbps급"},
 		{SpeedResult{DownMBps: 4, UpMBps: 4, RTTms: 120, Path: "direct"}, "왕복 지연"},
 	} {

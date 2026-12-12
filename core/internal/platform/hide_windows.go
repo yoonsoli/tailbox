@@ -1,5 +1,3 @@
-// Package platform holds what differs between the operating systems TailBox
-// runs on and is used by more than one package.
 package platform
 
 import (

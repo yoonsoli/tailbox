@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"tailbox/internal/platform"
 	"tailbox/internal/remote"
 	"tailbox/internal/tree"
 )
@@ -698,7 +699,7 @@ func holdsEqual(a, b *Hold) bool {
 func holdAttention(h *Hold) *Attention {
 	where := "서버에서"
 	if h.Side == "local" {
-		where = "이 Mac에서"
+		where = platform.ThisComputer + "에서"
 	}
 	return &Attention{Kind: "deletes", Message: fmt.Sprintf("파일 %d개를 %s 지우려고 합니다. 확인해 주세요", h.Files, where)}
 }

@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"tailbox/internal/platform"
 	"tailbox/internal/remote"
 	"tailbox/internal/server"
 	"tailbox/internal/syncer"
@@ -425,7 +426,7 @@ func infoOf(st *tailscale.Status, err error) tsInfo {
 	}
 	info := tsInfo{Running: st.Running, Self: &tsSelf{st.Self.Name, st.Self.DNSName, st.Self.IP, st.Self.User}}
 	if !st.Running {
-		msg := "Tailscale이 꺼져 있어요 (" + st.BackendState + "). 메뉴 막대의 Tailscale에서 연결하세요."
+		msg := "Tailscale이 꺼져 있어요 (" + st.BackendState + "). " + platform.Tray + "의 Tailscale에서 연결하세요."
 		info.Error = &msg
 	}
 	return info
