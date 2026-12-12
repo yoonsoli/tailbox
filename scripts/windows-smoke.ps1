@@ -42,6 +42,18 @@ $env:TAILBOX_CONFIG_DIR = $cfg
 $env:TAILBOX_READY_FILE = Join-Path $cfg 'ready.txt'
 $log = Join-Path $env:LOCALAPPDATA 'TailBox\engine.log'
 $logStart = if (Test-Path $log) { (Get-Item $log).Length } else { 0 }
+function Log-Tail {
+  if (-not (Test-Path $log)) { return '' }
+  $bytes = [IO.File]::ReadAllBytes($log)
+  [Text.Encoding]::UTF8.GetString($bytes, $logStart, $bytes.Length - $logStart)
+}
+trap {
+  Write-Host "$_"
+  Write-Host "      TailBox.exe running: $(@(Get-Process TailBox -ErrorAction SilentlyContinue).Count)"
+  Write-Host "      engine.log:`n$(Log-Tail)"
+  Shot 'failure.png'
+  exit 1
+}
 
 # Show every notification-area icon, so the screenshot can show TailBox's.
 Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer' EnableAutoTray 0 -Type DWord
@@ -89,8 +101,7 @@ Check ($null -ne $st.version) 'engine still answers after the menu'
 Wait-Until 40 'TailBox.exe quit' { $app.HasExited }
 Check ($app.ExitCode -eq 0) "exit code 0 (got $($app.ExitCode))"
 Wait-Until 15 'its Edge window closed' { (Edge-Processes).Count -eq 0 }
-$bytes = [IO.File]::ReadAllBytes($log)
-$tail = [Text.Encoding]::UTF8.GetString($bytes, $logStart, $bytes.Length - $logStart)
+$tail = Log-Tail
 Write-Host "      engine.log:`n$tail"
 Check ($tail -match '엔진을 끝내는 중' -and $tail -match '=== engine stopped ===') 'engine shut down cleanly'
 Check (-not $tail.Contains($token)) 'the log holds no token'
