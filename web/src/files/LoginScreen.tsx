@@ -38,7 +38,7 @@ export default function LoginScreen({name, onLoggedIn}: {name: string; onLoggedI
           <VStack gap={4} hAlign="stretch">
             <VStack gap={1} hAlign="center">
               <Heading level={2}>{name}</Heading>
-              <Text type="supporting">비밀번호를 넣으면 이 Mac의 파일을 내려받을 수 있어요.</Text>
+              <Text type="supporting">비밀번호를 넣으면 이 컴퓨터의 파일을 내려받을 수 있어요.</Text>
             </VStack>
             <TextInput
               label="비밀번호"
