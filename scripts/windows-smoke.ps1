@@ -108,6 +108,7 @@ if ($WslPassword) {
   Wait-Until 30 'a file made on Windows reached the server' { Server-Has 'from-windows.txt' }
   wsl.exe -u root -- sh -c 'echo made on linux > /root/tailbox-drive/from-linux.txt'
   Wait-Until 30 'a file made on the server reached Windows' { Test-Path (Join-Path $local 'from-linux.txt') }
+  Check ((Get-Item -Force (Join-Path $local '.tailbox')).Attributes -match 'Hidden') 'the drive''s .tailbox folder is hidden'
 }
 
 Wait-Until 30 'Edge app window opened' { (Edge-Processes).Count -gt 0 }

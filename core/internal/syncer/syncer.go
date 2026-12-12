@@ -478,6 +478,7 @@ func (s *Syncer) identify(ctx context.Context, root *os.Root, rootIno uint64) (*
 		if err := ensureLocalID(root); err != nil {
 			return nil, err
 		}
+		platform.HideFolder(filepath.Join(s.cfg.Local, ".tailbox"))
 		info, err = s.rem.Init(ctx)
 	} else {
 		info, err = s.rem.Ping(ctx)

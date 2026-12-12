@@ -34,6 +34,7 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
+	"tailbox/internal/platform"
 	"tailbox/internal/tree"
 	"tailbox/webdist"
 )
@@ -356,6 +357,7 @@ func (s *Server) Init() error {
 	if err := s.root.MkdirAll(".tailbox", 0o755); err != nil {
 		return err
 	}
+	platform.HideFolder(filepath.Join(s.abs, ".tailbox"))
 	if _, err := s.root.Stat(".tailbox/id"); err == nil {
 		return nil
 	}

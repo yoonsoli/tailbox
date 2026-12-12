@@ -13,3 +13,15 @@ func Hide(cmd *exec.Cmd) *exec.Cmd {
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}
 	return cmd
 }
+
+// HideFolder marks a folder hidden, which a leading dot does elsewhere, so
+// File Explorer does not show .tailbox in every drive.
+func HideFolder(p string) {
+	u, err := windows.UTF16PtrFromString(p)
+	if err != nil {
+		return
+	}
+	if a, err := windows.GetFileAttributes(u); err == nil {
+		windows.SetFileAttributes(u, a|windows.FILE_ATTRIBUTE_HIDDEN)
+	}
+}
