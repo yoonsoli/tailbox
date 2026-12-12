@@ -44,14 +44,17 @@ $log = Join-Path $env:LOCALAPPDATA 'TailBox\engine.log'
 $logStart = if (Test-Path $log) { (Get-Item $log).Length } else { 0 }
 function Log-Tail {
   if (-not (Test-Path $log)) { return '' }
-  $bytes = [IO.File]::ReadAllBytes($log)
-  [Text.Encoding]::UTF8.GetString($bytes, $logStart, $bytes.Length - $logStart)
+  $f = [IO.FileStream]::new($log, 'Open', 'Read', 'ReadWrite') # TailBox may still be writing it
+  $f.Position = $logStart
+  $text = [IO.StreamReader]::new($f, [Text.Encoding]::UTF8).ReadToEnd()
+  $f.Close()
+  $text
 }
 trap {
   Write-Host "$_"
+  Shot 'failure.png'
   Write-Host "      TailBox.exe running: $(@(Get-Process TailBox -ErrorAction SilentlyContinue).Count)"
   Write-Host "      engine.log:`n$(Log-Tail)"
-  Shot 'failure.png'
   exit 1
 }
 
