@@ -16,10 +16,11 @@ import {SharePage} from './SharePage';
 import {LogPage} from './LogPage';
 import {AppearancePage} from './AppearancePage';
 import type {Status} from '../api/types';
+import {terms} from '../lib/platform';
 
 const PAGES = {
   '': {label: '드라이브', icon: HardDrive},
-  share: {label: '이 Mac 공유하기', icon: MonitorSmartphone},
+  share: {label: `이 ${terms.computer} 공유하기`, icon: MonitorSmartphone},
   log: {label: '활동 기록', icon: ScrollText},
   appearance: {label: '모양', icon: Palette},
 } as const;
@@ -98,7 +99,7 @@ function SystemBanner({status, engineError}: {status: Status | null; engineError
         status="warning"
         container="section"
         title="Tailscale이 꺼져 있어요"
-        description="메뉴 막대의 Tailscale 아이콘을 누르고 ‘Connect’를 켜 주세요. 켜지면 동기화가 저절로 이어져요."
+        description={`${terms.trayArea}의 Tailscale 아이콘을 누르고 ‘Connect’를 켜 주세요. 켜지면 동기화가 저절로 이어져요.`}
       />
     );
   return null;

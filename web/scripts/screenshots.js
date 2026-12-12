@@ -61,7 +61,7 @@ async page => {
   await page.goto(`${base}#/add`);
   await wait(1500);
   await shot('wizard-1-choose');
-  await page.getByText('내 다른 Mac (TailBox 공유)', {exact: true}).click();
+  await page.getByText('내 다른 컴퓨터 (TailBox 공유)', {exact: true}).click();
   await wait(300);
   await shot('wizard-1-mac');
   await page.getByText('연구실 서버 (SSH)', {exact: true}).click();

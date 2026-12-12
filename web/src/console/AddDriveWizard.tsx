@@ -56,6 +56,7 @@ import {
   sshAddress,
 } from '../lib/format';
 import {navigate} from '../lib/useHashRoute';
+import {terms} from '../lib/platform';
 
 
 const STEPS = ['연결할 곳', '연결 확인', '폴더 선택', '완료'] as const;
@@ -359,7 +360,7 @@ function ChooseStep(props: {
 
   return (
     <VStack gap={5}>
-      <StepIntro title="무엇을 연결할까요?">어디에 있는 폴더를 이 Mac으로 가져올지 골라 주세요.</StepIntro>
+      <StepIntro title="무엇을 연결할까요?">어디에 있는 폴더를 {terms.toThisComputer} 가져올지 골라 주세요.</StepIntro>
       <Grid columns={{minWidth: 240}} gap={3}>
         <SelectableCard label="연구실 서버 (SSH)" isSelected={choice.kind === 'ssh'} onChange={() => pickKind('ssh')} padding={4}>
           <VStack gap={2}>
@@ -371,16 +372,16 @@ function ChooseStep(props: {
           </VStack>
         </SelectableCard>
         <SelectableCard
-          label="내 다른 Mac (TailBox 공유)"
+          label="내 다른 컴퓨터 (TailBox 공유)"
           isSelected={choice.kind === 'tailscale'}
           onChange={() => pickKind('tailscale')}
           padding={4}>
           <VStack gap={2}>
             <HStack gap={2} vAlign="center">
               <Icon icon={Laptop} />
-              <Text type="label">내 다른 Mac (TailBox 공유)</Text>
+              <Text type="label">내 다른 컴퓨터 (TailBox 공유)</Text>
             </HStack>
-            <Text type="supporting">TailBox에서 ‘이 Mac 공유하기’를 켠 Mac이에요. 비밀번호도 키도 필요 없어요.</Text>
+            <Text type="supporting">TailBox 공유를 켠 컴퓨터예요. 비밀번호도 키도 필요 없어요.</Text>
           </VStack>
         </SelectableCard>
       </Grid>
@@ -389,7 +390,7 @@ function ChooseStep(props: {
         <Banner
           status="warning"
           title="Tailscale이 꺼져 있어요"
-          description="메뉴 막대의 Tailscale에서 ‘Connect’를 켜면 서버와 Mac을 찾을 수 있어요."
+          description={`${terms.trayArea}의 Tailscale에서 ‘Connect’를 켜면 서버와 다른 컴퓨터를 찾을 수 있어요.`}
           endContent={<Button label="다시 찾기" size="sm" onClick={reload} />}
         />
       )}
@@ -438,8 +439,8 @@ function ChooseStep(props: {
       ) : (
         <VStack gap={3}>
           <CandidatesHeading
-            title="찾은 Mac"
-            hint="Tailscale에 연결된 기기 중 TailBox 공유를 켠 Mac이에요."
+            title="찾은 컴퓨터"
+            hint="Tailscale에 연결된 기기 중 TailBox 공유를 켠 컴퓨터예요."
             isLoading={!discover && !discoverError}
             onReload={discover ? reload : undefined}
           />
@@ -450,8 +451,8 @@ function ChooseStep(props: {
               <EmptyState
                 isCompact
                 icon={<Icon icon={Laptop} size="lg" color="secondary" />}
-                title="공유 중인 Mac이 아직 없어요"
-                description="가져올 Mac에서 TailBox를 열고 ‘이 Mac 공유하기’를 켜 주세요. 켜는 즉시 여기에 나타나요."
+                title="공유 중인 컴퓨터가 아직 없어요"
+                description="가져올 컴퓨터에서 TailBox를 열고 공유를 켜 주세요. 켜는 즉시 여기에 나타나요."
                 actions={<Button label="다시 찾기" icon={<Icon icon={RefreshCw} />} onClick={reload} />}
               />
             </Card>
@@ -701,7 +702,7 @@ function InstallKey({defaults, onInstalled}: {defaults: {host: string; port?: nu
             <VStack gap={1}>
               <Heading level={3}>비밀번호로 한 번만 로그인해 키 설치</Heading>
               <Text type="supporting">
-                서버 비밀번호를 한 번 입력하면 TailBox가 이 Mac 전용 열쇠(SSH 키)를 만들어 서버에 등록해요. 비밀번호는 저장하지 않고,
+                서버 비밀번호를 한 번 입력하면 TailBox가 이 {terms.computer} 전용 열쇠(SSH 키)를 만들어 서버에 등록해요. 비밀번호는 저장하지 않고,
                 다음부터는 묻지 않아요.
               </Text>
             </VStack>
@@ -786,7 +787,7 @@ function FolderStep(props: {
 
   return (
     <VStack gap={6}>
-      <StepIntro title="가져올 폴더">{where}의 어느 폴더를 이 Mac의 어느 폴더와 맞출지 정해요.</StepIntro>
+      <StepIntro title="가져올 폴더">{where}의 어느 폴더를 이 {terms.computer}의 어느 폴더와 맞출지 정해요.</StepIntro>
 
       <VStack gap={3}>
         <Heading level={3}>{target.kind === 'ssh' ? '서버 폴더' : '공유 폴더'}</Heading>
@@ -865,22 +866,22 @@ function FolderStep(props: {
           <Banner
             status="warning"
             title={`큰 폴더예요. 처음 동기화에 ${formatDuration(firstSyncSec)} 걸려요`}
-            description="연결 속도(약 11 MB/s) 기준이에요. 받는 동안에도 Mac은 그대로 쓸 수 있고, 받은 파일부터 바로 열려요. 꼭 필요한 하위 폴더만 고르면 훨씬 빨라져요."
+            description={`연결 속도(약 11 MB/s) 기준이에요. 받는 동안에도 ${terms.computerTopic} 그대로 쓸 수 있고, 받은 파일부터 바로 열려요. 꼭 필요한 하위 폴더만 고르면 훨씬 빨라져요.`}
           />
         )}
       </VStack>
 
       <VStack gap={3}>
-        <Heading level={3}>이 Mac</Heading>
+        <Heading level={3}>이 {terms.computer}</Heading>
         <FormLayout>
           <TextInput label="드라이브 이름" value={name} onChange={setName} placeholder={target.title} description="목록과 활동 기록에 보이는 이름이에요." />
           <HStack gap={2} vAlign="end">
             <StackItem size="fill">
               <TextInput
-                label="이 Mac의 폴더"
+                label={`이 ${terms.computer}의 폴더`}
                 value={local}
                 isReadOnly
-                description="Finder에서 이 폴더를 열면 서버의 파일이 보여요. 없으면 새로 만들어요."
+                description={`${terms.fileManager}에서 이 폴더를 열면 서버의 파일이 보여요. 없으면 새로 만들어요.`}
               />
             </StackItem>
           </HStack>
@@ -911,7 +912,7 @@ function DoneStep({drive}: {drive: Drive}) {
           </Text>
         </VStack>
         <Button
-          label="Finder에서 열기"
+          label={`${terms.fileManager}에서 열기`}
           variant="primary"
           size="lg"
           icon={<Icon icon={FolderOpen} />}
@@ -923,9 +924,11 @@ function DoneStep({drive}: {drive: Drive}) {
           <HStack gap={3} vAlign="start">
             <Icon icon={Lightbulb} color="secondary" />
             <VStack gap={1}>
-              <Text type="label">Finder 사이드바에 두면 더 편해요</Text>
+              <Text type="label">
+                {terms.fileManager} {terms.sidebar}에 두면 더 편해요
+              </Text>
               <Text type="supporting">
-                Finder에서 <Code>{drive.local}</Code> 폴더를 왼쪽 사이드바의 ‘즐겨찾기’로 끌어다 놓으세요. 언제든 한 번에 열 수 있어요.
+                {terms.fileManager}에서 <Code>{drive.local}</Code> 폴더를 {terms.pinTarget}로 끌어다 놓으세요. 언제든 한 번에 열 수 있어요.
               </Text>
             </VStack>
           </HStack>
