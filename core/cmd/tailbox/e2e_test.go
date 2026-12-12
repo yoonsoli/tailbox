@@ -16,6 +16,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"tailbox/internal/tree"
 )
 
 // TestCLIEndToEnd drives the real binary: `tailbox serve` on one folder and
@@ -102,6 +104,8 @@ func TestCLIEndToEnd(t *testing.T) {
 		}
 		return fi
 	}
+	// Read now: os.SameFile on Windows looks the ID up by the old path, which a rename removes.
+	id := func(p string) uint64 { return tree.FileID(stat(p), p) }
 	big := make([]byte, 24<<20)
 	rand.Read(big)
 
@@ -120,18 +124,18 @@ func TestCLIEndToEnd(t *testing.T) {
 		t.Fatalf("a second sync must change nothing, ran %q", ops)
 	}
 
-	onServer := stat(filepath.Join(server, "docs", "big.bin"))
+	onServer := id(filepath.Join(server, "docs", "big.bin"))
 	os.Rename(filepath.Join(local, "docs", "big.bin"), filepath.Join(local, "docs", "big-renamed.bin"))
 	ops := sync("local rename")
-	if !equal(ops, "move_remote docs/big.bin -> docs/big-renamed.bin") || !os.SameFile(onServer, stat(filepath.Join(server, "docs", "big-renamed.bin"))) {
+	if !equal(ops, "move_remote docs/big.bin -> docs/big-renamed.bin") || onServer == 0 || id(filepath.Join(server, "docs", "big-renamed.bin")) != onServer {
 		t.Fatalf("a local rename must reach the server as a rename of the same file, ran %q", ops)
 	}
 
-	here := stat(filepath.Join(local, "from-server.txt"))
+	here := id(filepath.Join(local, "from-server.txt"))
 	os.Rename(filepath.Join(server, "from-server.txt"), filepath.Join(server, "renamed-on-server.txt"))
 	serverEdited()
 	ops = sync("server rename")
-	if !equal(ops, "move_local from-server.txt -> renamed-on-server.txt") || !os.SameFile(here, stat(filepath.Join(local, "renamed-on-server.txt"))) {
+	if !equal(ops, "move_local from-server.txt -> renamed-on-server.txt") || here == 0 || id(filepath.Join(local, "renamed-on-server.txt")) != here {
 		t.Fatalf("a server rename must rename the local file, ran %q", ops)
 	}
 

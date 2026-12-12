@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -135,6 +136,9 @@ func TestInitAndRootID(t *testing.T) {
 }
 
 func TestReplacedRootIsRefused(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows refuses to rename a folder a program holds open, so the root cannot be replaced under the server")
+	}
 	f := start(t, true)
 	if err := os.Rename(f.root, f.root+".moved"); err != nil {
 		t.Fatal(err)
@@ -469,6 +473,7 @@ func TestReadOnlyBrowse(t *testing.T) {
 	root := t.TempDir()
 	os.WriteFile(filepath.Join(root, "x.txt"), []byte("x"), 0o644)
 	srv, _ := server.New(server.Config{Root: root, Token: token, ReadOnly: true})
+	defer srv.Close()
 	hs := httptest.NewServer(srv)
 	defer hs.Close()
 	c, _ := remote.HTTP(hs.URL, token)
@@ -489,6 +494,7 @@ func TestReadOnlyBrowse(t *testing.T) {
 func TestShareIdentity(t *testing.T) {
 	root := t.TempDir()
 	srv, _ := server.New(server.Config{Root: root, Identity: true, Allow: []string{"me@example.com"}})
+	defer srv.Close()
 	srv.Init()
 	hs := httptest.NewServer(srv)
 	defer hs.Close()
@@ -678,6 +684,7 @@ func TestUIBaseFollowsMount(t *testing.T) {
 		}
 	}
 	srv, _ := server.New(server.Config{Root: t.TempDir(), Token: token})
+	defer srv.Close()
 	plain := httptest.NewServer(srv)
 	defer plain.Close()
 	if _, b := call(t, plain, "GET", "/", ""); !strings.Contains(b, `<base href="/">`) {
@@ -708,6 +715,7 @@ func TestSettlingFilesAreOpaqueUntilQuiet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer srv.Close()
 	ts := httptest.NewServer(srv)
 	defer ts.Close()
 	c, _ := remote.HTTP(ts.URL, "t")
@@ -729,6 +737,7 @@ func TestSettlingFilesAreOpaqueUntilQuiet(t *testing.T) {
 func TestRecursiveDeleteForWebUI(t *testing.T) {
 	root := t.TempDir()
 	srv, _ := server.New(server.Config{Root: root, Token: "t"})
+	defer srv.Close()
 	ts := httptest.NewServer(srv)
 	defer ts.Close()
 	c, _ := remote.HTTP(ts.URL, "t")
