@@ -2,7 +2,9 @@
 # tray menu and a clean quit, and saves screenshots. Runs in CI on windows-latest
 # and on any Windows PC:
 #   pwsh scripts/windows-smoke.ps1 -Exe dist\TailBox\TailBox.exe -Out shots
-param([Parameter(Mandatory)][string]$Exe, [string]$Out = 'shots')
+# With -WslPassword it also adds a drive over SSH to root@127.0.0.1:2222, an sshd
+# in WSL that takes that password, using Windows' own OpenSSH client.
+param([Parameter(Mandatory)][string]$Exe, [string]$Out = 'shots', [string]$WslPassword)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @'
@@ -58,6 +60,12 @@ trap {
   exit 1
 }
 
+if ($WslPassword) {
+  $env:PATH = "$env:SystemRoot\System32\OpenSSH;$env:PATH" # not Git's ssh.exe
+  Write-Host "      $(& ssh -V 2>&1)"
+  Start-Process wsl.exe -ArgumentList '-u', 'root', '--', 'sh', '-c', 'mkdir -p /run/sshd && exec /usr/sbin/sshd -D -e' -WindowStyle Hidden
+}
+
 # Show every notification-area icon, so the screenshot can show TailBox's.
 Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer' EnableAutoTray 0 -Type DWord
 
@@ -76,6 +84,28 @@ Wait-Until 30 'hidden shell window exists' { [W]::FindWindow('TailBoxShell', [Nu
 $second = Start-Process $Exe -PassThru -Wait
 Check ($second.ExitCode -eq 0) "a second launch exits 0 (exit $($second.ExitCode))"
 Check (@(Get-Process TailBox).Count -eq 1) 'one TailBox.exe is left'
+
+function Api($method, $path, $body) {
+  Invoke-RestMethod -Method $method "$base$path" -Headers $auth -ContentType 'application/json' -Body ($body | ConvertTo-Json -Depth 4)
+}
+function Server-Has($path) { wsl.exe -u root -- test -e "/root/tailbox-drive/$path"; $LASTEXITCODE -eq 0 }
+if ($WslPassword) {
+  Wait-Until 30 'sshd in WSL listens on 2222' { try { [Net.Sockets.TcpClient]::new('127.0.0.1', 2222).Close(); $true } catch { $false } }
+  try {
+    $spec = Api Post '/api/ssh/install-key' @{ host = '127.0.0.1'; port = 2222; user = 'root'; password = $WslPassword }
+  } catch { throw "FAIL  install-key: $($_.ErrorDetails.Message)" }
+  Check ($spec.identityFile -eq '~/.ssh/tailbox_ed25519') 'install-key logged in with the password through SSH_ASKPASS=TailBox.exe and installed the key'
+  $spec.path = '/root/tailbox-drive'
+  $local = Join-Path $cfg 'wsl-drive'
+  $drive = Api Post '/api/drives' @{ name = 'wsl'; remote = $spec; local = $local }
+  $state = { (Invoke-RestMethod "$base/api/status" -Headers $auth).drives | Where-Object id -eq $drive.id | ForEach-Object state }
+  Wait-Until 60 'drive over the ssh -L tunnel to the helper''s Unix socket is idle' { (& $state) -eq 'idle' }
+  Set-Content (Join-Path $local 'from-windows.txt') 'made on Windows'
+  Api Post "/api/drives/$($drive.id)/sync" @{} | Out-Null
+  Wait-Until 30 'a file made on Windows reached the server' { Server-Has 'from-windows.txt' }
+  wsl.exe -u root -- sh -c 'echo made on linux > /root/tailbox-drive/from-linux.txt'
+  Wait-Until 30 'a file made on the server reached Windows' { Test-Path (Join-Path $local 'from-linux.txt') }
+}
 
 Wait-Until 30 'Edge app window opened' { (Edge-Processes).Count -gt 0 }
 Start-Sleep 8
@@ -104,6 +134,9 @@ Check ($null -ne $st.version) 'engine still answers after the menu'
 Wait-Until 40 'TailBox.exe quit' { $app.HasExited }
 Check ($app.ExitCode -eq 0) "exit code 0 (got $($app.ExitCode))"
 Wait-Until 15 'its Edge window closed' { (Edge-Processes).Count -eq 0 }
+if ($WslPassword) {
+  Wait-Until 15 'the helper on the server exited' { wsl.exe -u root -- pgrep -f 'tailbox-.* serve' | Out-Null; $LASTEXITCODE -ne 0 }
+}
 $tail = Log-Tail
 Write-Host "      engine.log:`n$tail"
 Check ($tail -match '엔진을 끝내는 중' -and $tail -match '=== engine stopped ===') 'engine shut down cleanly'

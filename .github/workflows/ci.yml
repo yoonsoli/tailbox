@@ -48,12 +48,34 @@ jobs:
           go run github.com/akavel/rsrc@v0.10.2 -arch amd64 -ico ../../../windows/TailBox.ico \
             -manifest ../../../windows/TailBox.exe.manifest -o rsrc_windows_amd64.syso
           CGO_ENABLED=0 go build -trimpath -ldflags "-H=windowsgui -s -w -X main.version=ci" -o "$RUNNER_TEMP/TailBox/TailBox.exe" .
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=ci" -o "$RUNNER_TEMP/TailBox/remote/tailbox-linux-amd64" .
       - name: Run-key toggle, tray state, and names Windows cannot store
         working-directory: core
         run: go test -count=1 -v -run 'TestRunAtLoginToggles|TestOverallAndSummary|TestNamesThisComputerCannotStoreAreSkipped' ./internal/winshell ./internal/syncer
+      # A Linux SSH server on this runner, for install-key and the ssh -L tunnel.
+      # If WSL cannot start here the smoke test still runs, without the SSH part.
+      - uses: Vampire/setup-wsl@v7
+        id: wsl
+        continue-on-error: true
+        with:
+          distribution: Ubuntu-24.04
+          additional-packages: openssh-server
+          wsl-version: 1
+      - name: Let the WSL sshd take a password on port 2222
+        id: sshd
+        if: steps.wsl.outcome == 'success'
+        continue-on-error: true
+        shell: wsl-bash {0}
+        run: |
+          ssh-keygen -A
+          echo 'root:tailbox-ci-only' | chpasswd
+          printf 'Port 2222\nPermitRootLogin yes\nPasswordAuthentication yes\n' >/etc/ssh/sshd_config.d/tailbox-ci.conf
+          mkdir -p /run/sshd && /usr/sbin/sshd -t
       - name: Smoke test the tray app
         shell: pwsh
-        run: scripts/windows-smoke.ps1 -Exe "$env:RUNNER_TEMP\TailBox\TailBox.exe" -Out "$env:RUNNER_TEMP\shots"
+        run: |
+          $pw = if ('${{ steps.sshd.outcome }}' -eq 'success') { 'tailbox-ci-only' } else { '' }
+          scripts/windows-smoke.ps1 -Exe "$env:RUNNER_TEMP\TailBox\TailBox.exe" -Out "$env:RUNNER_TEMP\shots" -WslPassword $pw
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -342,7 +342,7 @@ func (s *shell) openConsole() {
 	cache, _ := os.UserCacheDir()
 	if edge := findEdge(); edge != "" {
 		cmd := exec.Command(edge, "--app="+s.url, "--user-data-dir="+filepath.Join(cache, "TailBox", "edge"),
-			"--no-first-run", "--no-default-browser-check", "--disable-sync", "--disable-features=Translate", "--window-size=1040,700")
+			"--no-first-run", "--no-default-browser-check", "--disable-sync", "--lang=ko", "--window-size=1040,700")
 		if cmd.Start() == nil {
 			s.edgePID, s.edgeAt = uint32(cmd.Process.Pid), time.Now()
 			go cmd.Wait()
