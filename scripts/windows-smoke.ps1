@@ -132,6 +132,30 @@ Start-Sleep 1
 $st = Invoke-RestMethod "$base/api/status" -Headers $auth
 Check ($null -ne $st.version) 'engine still answers after the menu'
 
+$pick = Start-ThreadJob { param($u, $a) Invoke-RestMethod -Method Post "$u/api/pick-folder" -Headers $a } -ArgumentList $base, $auth
+$dialog = { Get-Process powershell -ErrorAction SilentlyContinue | Where-Object MainWindowTitle | Select-Object -First 1 }
+Wait-Until 30 'the folder dialog opened' { & $dialog }
+Start-Sleep 1
+Shot 'folder-dialog.png'
+(New-Object -ComObject WScript.Shell).AppActivate((& $dialog).Id) | Out-Null
+[System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+$picked = $pick | Wait-Job -Timeout 20 | Receive-Job
+Check ($picked.cancelled -eq $true) "cancelling the folder dialog answers {cancelled: true} (got $($picked | ConvertTo-Json -Compress))"
+
+if ($WslPassword) {
+  $shellApp = New-Object -ComObject Shell.Application
+  $explorer = { @($shellApp.Windows() | Where-Object { $_.LocationURL -like '*wsl-drive' }) }
+  Api Post '/api/open' @{ path = $local } | Out-Null
+  Wait-Until 20 'File Explorer opened the drive folder' { (& $explorer).Count -gt 0 }
+  Api Post '/api/open' @{ path = (Join-Path $local 'from-linux.txt') } | Out-Null
+  Start-Sleep 3
+  Shot 'explorer.png'
+  Check (-not (Get-Process notepad -ErrorAction SilentlyContinue)) 'opening a file selects it in File Explorer and does not launch it'
+  $refused = try { Api Post '/api/open' @{ path = "$local\..\ready.txt" } | Out-Null; $false } catch { [int]$_.Exception.Response.StatusCode -eq 403 }
+  Check $refused 'a path that climbs out of the drive with ..\ is refused'
+  & $explorer | ForEach-Object { $_.Quit() }
+}
+
 [W]::PostMessage($h, 0x0010, [IntPtr]0, [IntPtr]0) | Out-Null # WM_CLOSE, as taskkill sends
 Wait-Until 40 'TailBox.exe quit' { $app.HasExited }
 Check ($app.ExitCode -eq 0) "exit code 0 (got $($app.ExitCode))"
