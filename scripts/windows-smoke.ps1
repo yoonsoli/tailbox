@@ -144,3 +144,4 @@ Write-Host "      engine.log:`n$tail"
 Check ($tail -match '엔진을 끝내는 중' -and $tail -match '=== engine stopped ===') 'engine shut down cleanly'
 Check (-not $tail.Contains($token)) 'the log holds no token'
 Remove-Item -Recurse -Force $cfg
+exit 0 # the runner would otherwise report the last native exit code, pgrep's 1
