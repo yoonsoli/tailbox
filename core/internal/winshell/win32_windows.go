@@ -71,6 +71,10 @@ const (
 	asfwAny    = 0xFFFFFFFF
 )
 
+// call is p.Call without the error. Like p.Call, it keeps alive and in place
+// anything converted to uintptr in its argument list.
+//
+//go:uintptrescapes
 func call(p *windows.LazyProc, args ...uintptr) uintptr {
 	r, _, _ := p.Call(args...)
 	return r
@@ -81,8 +85,6 @@ func u16(s string) *uint16 {
 	p, _ := windows.UTF16PtrFromString(strings.ReplaceAll(s, "\x00", ""))
 	return p
 }
-
-func ptr[T any](p *T) uintptr { return uintptr(unsafe.Pointer(p)) }
 
 type wndClassEx struct {
 	Size       uint32
@@ -135,10 +137,10 @@ func newWindow(class string, proc func(hwnd, msg, wparam, lparam uintptr) uintpt
 	windows.GetModuleHandleEx(0, nil, &inst)
 	wc := wndClassEx{WndProc: windows.NewCallback(proc), Instance: inst, ClassName: u16(class)}
 	wc.Size = uint32(unsafe.Sizeof(wc))
-	if r, _, err := pRegisterClassEx.Call(ptr(&wc)); r == 0 {
+	if r, _, err := pRegisterClassEx.Call(uintptr(unsafe.Pointer(&wc))); r == 0 {
 		return 0, err
 	}
-	h, _, err := pCreateWindowEx.Call(0, ptr(wc.ClassName), ptr(u16("TailBox")), 0, 0, 0, 0, 0, 0, 0, uintptr(inst), 0)
+	h, _, err := pCreateWindowEx.Call(0, uintptr(unsafe.Pointer(wc.ClassName)), uintptr(unsafe.Pointer(u16("TailBox"))), 0, 0, 0, 0, 0, 0, 0, uintptr(inst), 0)
 	if h == 0 {
 		return 0, err
 	}
@@ -148,9 +150,9 @@ func newWindow(class string, proc func(hwnd, msg, wparam, lparam uintptr) uintpt
 // loop dispatches messages until WM_QUIT.
 func loop() {
 	var m winMsg
-	for int32(call(pGetMessage, ptr(&m), 0, 0, 0)) > 0 {
-		call(pTranslateMessage, ptr(&m))
-		call(pDispatchMessage, ptr(&m))
+	for int32(call(pGetMessage, uintptr(unsafe.Pointer(&m)), 0, 0, 0)) > 0 {
+		call(pTranslateMessage, uintptr(unsafe.Pointer(&m)))
+		call(pDispatchMessage, uintptr(unsafe.Pointer(&m)))
 	}
 }
 
@@ -162,10 +164,10 @@ func trayIcon(op, hwnd, icon uintptr, tip string) {
 	d.Size = uint32(unsafe.Sizeof(d))
 	t, _ := windows.UTF16FromString(tip)
 	copy(d.Tip[:len(d.Tip)-1], t)
-	call(pShellNotifyIcon, op, ptr(&d))
+	call(pShellNotifyIcon, op, uintptr(unsafe.Pointer(&d)))
 	if op == nimAdd {
 		d.Version = 4 // NOTIFYICON_VERSION_4: keyboard selection and WM_CONTEXTMENU with anchor coordinates
-		call(pShellNotifyIcon, nimSetVersion, ptr(&d))
+		call(pShellNotifyIcon, nimSetVersion, uintptr(unsafe.Pointer(&d)))
 	}
 }
 
@@ -184,7 +186,7 @@ func popup(hwnd uintptr, items []menuItem, x, y int) int {
 			call(pAppendMenu, m, mfSeparator, 0, 0)
 			continue
 		}
-		call(pAppendMenu, m, it.flags, uintptr(it.id), ptr(u16(strings.ReplaceAll(it.text, "&", "&&"))))
+		call(pAppendMenu, m, it.flags, uintptr(it.id), uintptr(unsafe.Pointer(u16(strings.ReplaceAll(it.text, "&", "&&")))))
 	}
 	// Without these two calls the menu would not close when the user clicks elsewhere.
 	call(pSetForegroundWindow, hwnd)
@@ -210,7 +212,7 @@ func iconFromICO(ico []byte, size int) uintptr {
 			best, bestPx = ico[off:off+n], px
 		}
 	}
-	return call(pCreateIconFromResourceEx, ptr(&best[0]), uintptr(len(best)), 1, 0x00030000, uintptr(size), uintptr(size), 0)
+	return call(pCreateIconFromResourceEx, uintptr(unsafe.Pointer(&best[0])), uintptr(len(best)), 1, 0x00030000, uintptr(size), uintptr(size), 0)
 }
 
 // closer reports whether a frame of px pixels suits size better than one of than pixels.

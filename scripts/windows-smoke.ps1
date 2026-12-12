@@ -71,7 +71,7 @@ $auth = @{ Authorization = "Bearer $token" }
 $st = Invoke-RestMethod "$base/api/status" -Headers $auth
 Check ($null -ne $st.version -and $st.drives.Count -eq 0) "engine answers /api/status (version $($st.version), $($st.drives.Count) drives)"
 Check (-not $app.HasExited) 'TailBox.exe is running'
-Wait-Until 30 'hidden shell window exists' { [W]::FindWindow('TailBoxShell', $null) -ne [IntPtr]::Zero }
+Wait-Until 30 'hidden shell window exists' { [W]::FindWindow('TailBoxShell', [NullString]::Value) -ne [IntPtr]::Zero }
 
 $second = Start-Process $Exe -PassThru -Wait
 Check ($second.ExitCode -eq 0) "a second launch exits 0 (exit $($second.ExitCode))"
@@ -89,7 +89,7 @@ Start-Sleep 8
 Check (-not $app.HasExited) 'TailBox.exe survived an Explorer restart'
 Shot 'desktop.png'
 
-$h = [W]::FindWindow('TailBoxShell', $null)
+$h = [W]::FindWindow('TailBoxShell', [NullString]::Value)
 $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
 $at = (($b.Height - 60) -shl 16) -bor ($b.Width - 120)
 [W]::PostMessage($h, 0x8001, [IntPtr]$at, [IntPtr]0x7B) | Out-Null # the tray's right-click message (WM_CONTEXTMENU)

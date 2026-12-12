@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
@@ -122,7 +123,7 @@ func Run(version string) error {
 		os.WriteFile(p, []byte(s.url), 0o600)
 	}
 
-	s.taskbarCreated = call(pRegisterWindowMessage, ptr(u16("TaskbarCreated")))
+	s.taskbarCreated = call(pRegisterWindowMessage, uintptr(unsafe.Pointer(u16("TaskbarCreated"))))
 	hwnd, err := newWindow(className, wndProc)
 	if err != nil {
 		return fail(fmt.Errorf("알림 영역 아이콘을 만들지 못했습니다: %v", err))
@@ -154,7 +155,7 @@ func fail(err error) error {
 // showRunning asks the app that is already running to open its window.
 func showRunning() {
 	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
-		if h := call(pFindWindow, ptr(u16(className)), 0); h != 0 {
+		if h := call(pFindWindow, uintptr(unsafe.Pointer(u16(className))), 0); h != 0 {
 			call(pAllowSetForegroundWindow, asfwAny)
 			post(h, msgOpen)
 			return
@@ -341,7 +342,7 @@ func (s *shell) openConsole() {
 	cache, _ := os.UserCacheDir()
 	if edge := findEdge(); edge != "" {
 		cmd := exec.Command(edge, "--app="+s.url, "--user-data-dir="+filepath.Join(cache, "TailBox", "edge"),
-			"--no-first-run", "--no-default-browser-check", "--disable-sync", "--window-size=1040,700")
+			"--no-first-run", "--no-default-browser-check", "--disable-sync", "--disable-features=Translate", "--window-size=1040,700")
 		if cmd.Start() == nil {
 			s.edgePID, s.edgeAt = uint32(cmd.Process.Pid), time.Now()
 			go cmd.Wait()
