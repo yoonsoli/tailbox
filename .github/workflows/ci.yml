@@ -1,0 +1,34 @@
+name: ci
+
+on:
+  push:
+    branches: [main, windows-app]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - run: go vet ./...
+      - name: Build the CLI as a release does
+        run: |
+          exe=; [[ $RUNNER_OS == Windows ]] && exe=.exe
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=ci" -o "$RUNNER_TEMP/tailbox-cli$exe" ./cmd/tailbox
+          echo "TAILBOX_E2E_BIN=$RUNNER_TEMP/tailbox-cli$exe" >>"$GITHUB_ENV"
+      - run: go test ./...
+      - name: End to end with the built CLI (serve, sync, rename, delete, conflict)
+        run: go test -count=1 -v -run TestCLIEndToEnd ./cmd/tailbox

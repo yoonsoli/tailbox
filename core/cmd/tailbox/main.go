@@ -53,6 +53,7 @@ REMOTE:
   host:/abs/path            ~/.ssh/config 별칭 또는 [user@]host (scp와 같음)
   ssh://[user@]host[:port]/abs/path
   https://peer.tailnet.ts.net:10443[/path]    tailbox share로 공유된 Mac
+  http://127.0.0.1:N[/path]                   tailbox serve --port N (TAILBOX_TOKEN을 양쪽에 똑같이)
 
   ls/get/put에서 경로는 파일이나 폴더 자체입니다. put의 대상이 '/'로 끝나면 그 폴더 안에 같은 이름으로 올립니다.
   For ls/get/put the path names the file or folder itself; a put target ending in '/' keeps the local name.
@@ -224,8 +225,18 @@ func cmdShare(args []string) error {
 	return sh.Stop(context.Background())
 }
 
-func target(arg string) (remote.Spec, string, error) {
+// parseRemote reads REMOTE. A URL reaching a plain `tailbox serve` takes its
+// token from TAILBOX_TOKEN, as serve does.
+func parseRemote(arg string) (remote.Spec, error) {
 	sp, err := remote.ParseSpec(arg)
+	if sp.Kind == "tailscale" {
+		sp.Token = os.Getenv("TAILBOX_TOKEN")
+	}
+	return sp, err
+}
+
+func target(arg string) (remote.Spec, string, error) {
+	sp, err := parseRemote(arg)
 	if err != nil {
 		return sp, "", err
 	}
@@ -249,7 +260,7 @@ func cmdLs(args []string) error {
 	arg := parse(fs, args, 1, "REMOTE")[0]
 	ctx, stop := signalContext()
 	defer stop()
-	sp, err := remote.ParseSpec(arg)
+	sp, err := parseRemote(arg)
 	if err != nil {
 		return err
 	}
@@ -399,7 +410,7 @@ func cmdSpeedtest(args []string) error {
 	arg := parse(fs, args, 1, "REMOTE [--mib 16]")[0]
 	ctx, stop := signalContext()
 	defer stop()
-	sp, err := remote.ParseSpec(arg)
+	sp, err := parseRemote(arg)
 	if err != nil {
 		return err
 	}
@@ -435,7 +446,7 @@ func cmdSync(args []string) error {
 	once := fs.Bool("once", false, "run one cycle and exit")
 	yes := fs.Bool("yes", false, "carry out large deletions without asking")
 	pos := parse(fs, args, 2, "LOCAL REMOTE [--once] [--yes]")
-	sp, err := remote.ParseSpec(pos[1])
+	sp, err := parseRemote(pos[1])
 	if err != nil {
 		return err
 	}

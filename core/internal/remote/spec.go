@@ -23,6 +23,9 @@ type Spec struct {
 	// ReadOnly starts an SSH helper that writes nothing and needs no id
 	// (folder picker, size estimate, ls, get).
 	ReadOnly bool `json:"-"`
+	// Token is the bearer token of a plain `tailbox serve` reached by URL;
+	// tailscale serve identifies callers itself and needs none.
+	Token string `json:"-"`
 }
 
 // ParseSpec reads the CLI's REMOTE forms:
@@ -102,7 +105,7 @@ func Connect(ctx context.Context, s Spec, helperDir string) (Remote, error) {
 	case "ssh":
 		return SSH(ctx, s, helperDir)
 	case "tailscale":
-		return Tailscale(strings.TrimSuffix(s.URL, "/") + "/" + strings.TrimPrefix(s.Path, "/"))
+		return HTTP(strings.TrimSuffix(s.URL, "/")+"/"+strings.TrimPrefix(s.Path, "/"), s.Token)
 	}
 	return nil, fmt.Errorf("unknown remote kind %q", s.Kind)
 }
@@ -120,7 +123,7 @@ func EnsureRoot(ctx context.Context, s Spec) error {
 		if err != nil || p == "" {
 			return err
 		}
-		c, err := Tailscale(s.URL)
+		c, err := HTTP(s.URL, s.Token)
 		if err != nil {
 			return err
 		}
