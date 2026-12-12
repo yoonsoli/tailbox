@@ -71,6 +71,9 @@ func main() {
 		return
 	}
 	if len(os.Args) < 2 {
+		if startShell() {
+			return
+		}
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
 	}

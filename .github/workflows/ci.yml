@@ -32,3 +32,30 @@ jobs:
       - run: go test ./...
       - name: End to end with the built CLI (serve, sync, rename, delete, conflict)
         run: go test -count=1 -v -run TestCLIEndToEnd ./cmd/tailbox
+
+  windows-shell:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - name: Build TailBox.exe with its icon and manifest
+        shell: bash
+        working-directory: core/cmd/tailbox
+        run: |
+          go run github.com/akavel/rsrc@v0.10.2 -arch amd64 -ico ../../../windows/TailBox.ico \
+            -manifest ../../../windows/TailBox.exe.manifest -o rsrc_windows_amd64.syso
+          CGO_ENABLED=0 go build -trimpath -ldflags "-H=windowsgui -s -w -X main.version=ci" -o "$RUNNER_TEMP/TailBox/TailBox.exe" .
+      - name: Run-key toggle, tray state, and names Windows cannot store
+        working-directory: core
+        run: go test -count=1 -v -run 'TestRunAtLoginToggles|TestOverallAndSummary|TestNamesThisComputerCannotStoreAreSkipped' ./internal/winshell ./internal/syncer
+      - name: Smoke test the tray app
+        shell: pwsh
+        run: scripts/windows-smoke.ps1 -Exe "$env:RUNNER_TEMP\TailBox\TailBox.exe" -Out "$env:RUNNER_TEMP\shots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-shell-screenshots
+          path: ${{ runner.temp }}/shots
