@@ -11,9 +11,9 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"tailbox/internal/remote"
@@ -170,11 +170,11 @@ func splitDisk(p string) (dir, name string) {
 	return ".", p
 }
 
-func entryOf(key string, fi fs.FileInfo) (*tree.Entry, error) {
-	var ino uint64
-	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-		ino = uint64(st.Ino)
-	}
+// abs is the absolute path of a root-relative disk path.
+func (x *executor) abs(disk string) string { return filepath.Join(x.s.cfg.Local, disk) }
+
+func entryOf(key string, fi fs.FileInfo, abs string) (*tree.Entry, error) {
+	ino := tree.FileID(fi, abs)
 	switch {
 	case fi.IsDir():
 		return &tree.Entry{Path: key, Kind: tree.Dir, Ino: ino}, nil
@@ -185,14 +185,15 @@ func entryOf(key string, fi fs.FileInfo) (*tree.Entry, error) {
 }
 
 func (x *executor) lstat(key string) (*tree.Entry, error) {
-	fi, err := x.root.Lstat(x.diskPath(key))
+	disk := x.diskPath(key)
+	fi, err := x.root.Lstat(disk)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	return entryOf(key, fi)
+	return entryOf(key, fi, x.abs(disk))
 }
 
 // sameFile reports whether cur is still what the plan saw. Inodes count here
@@ -357,7 +358,9 @@ func (x *executor) adopt(op Op) error {
 }
 
 func (x *executor) upload(op Op) error {
-	f, err := x.root.Open(x.diskPath(op.Path))
+	disk := x.diskPath(op.Path)
+	abs := x.abs(disk)
+	f, err := x.root.Open(disk)
 	if err != nil {
 		return err
 	}
@@ -366,7 +369,7 @@ func (x *executor) upload(op Op) error {
 	if err != nil {
 		return err
 	}
-	cur, err := entryOf(op.Path, fi)
+	cur, err := entryOf(op.Path, fi, abs)
 	if err != nil {
 		return err
 	}
@@ -375,7 +378,7 @@ func (x *executor) upload(op Op) error {
 	}
 	progress := x.s.startTransfer(op.Path, "up", cur.Size)
 	defer x.s.endTransfer(op.Path)
-	body := &snapshotReader{f: f, left: cur.Size, want: *cur}
+	body := &snapshotReader{f: f, abs: abs, left: cur.Size, want: *cur}
 	got, err := x.rem.Upload(x.ctx, op.Path, cur.Mtime, body, cur.Size, tree.Cond(op.R), progress)
 	if body.withheld {
 		return errChanged
@@ -394,6 +397,7 @@ func (x *executor) upload(op Op) error {
 // size and commits nothing.
 type snapshotReader struct {
 	f        *os.File
+	abs      string
 	left     int64
 	want     tree.Entry
 	withheld bool
@@ -413,7 +417,7 @@ func (r *snapshotReader) Read(p []byte) (int, error) {
 	}
 	if r.left == 0 {
 		if fi, serr := r.f.Stat(); serr == nil {
-			if cur, _ := entryOf(r.want.Path, fi); sameFile(cur, &r.want) {
+			if cur, _ := entryOf(r.want.Path, fi, r.abs); sameFile(cur, &r.want) {
 				return n, nil
 			}
 		}
@@ -458,7 +462,7 @@ func (x *executor) download(op Op) error {
 	if err != nil {
 		return err
 	}
-	l, _ := entryOf(key, fi)
+	l, _ := entryOf(key, fi, x.abs(tmp))
 	x.syncDir(dir)
 
 	cur, err := x.lstat(key)
@@ -493,7 +497,7 @@ func (x *executor) download(op Op) error {
 func (x *executor) keepSwapped(tmp, key string, want *tree.Entry) {
 	var old *tree.Entry
 	if fi, err := x.root.Lstat(tmp); err == nil {
-		old, _ = entryOf(key, fi)
+		old, _ = entryOf(key, fi, x.abs(tmp))
 	}
 	if sameFile(old, want) {
 		if err := x.trash(tmp, key); err != nil {

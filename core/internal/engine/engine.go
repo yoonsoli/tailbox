@@ -690,7 +690,7 @@ func (e *Engine) openTrash(r *http.Request) (any, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
-	return map[string]bool{"ok": true}, openInFinder(r.Context(), dir)
+	return map[string]bool{"ok": true}, revealPath(r.Context(), dir)
 }
 
 func (e *Engine) driveSpeedtest(r *http.Request) (any, error) {

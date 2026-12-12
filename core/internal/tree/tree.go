@@ -16,7 +16,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"syscall"
 
 	"golang.org/x/text/unicode/norm"
 )
@@ -173,13 +172,6 @@ func (s *Snapshot) Known(p string) bool {
 	return true
 }
 
-func ino(fi fs.FileInfo) uint64 {
-	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-		return uint64(st.Ino)
-	}
-	return 0
-}
-
 // Scan walks root and returns every file and dir that sync cares about.
 // A missing or non-directory root is an error, never an empty tree.
 func Scan(root string) (*Snapshot, error) {
@@ -190,7 +182,7 @@ func Scan(root string) (*Snapshot, error) {
 	if !st.IsDir() {
 		return nil, fmt.Errorf("%s is not a folder", root)
 	}
-	s := &Snapshot{Entries: Tree{}, Disk: map[string]string{}, RootIno: ino(st)}
+	s := &Snapshot{Entries: Tree{}, Disk: map[string]string{}, RootIno: FileID(st, root)}
 	var walk func(rel, abs string)
 	walk = func(rel, abs string) {
 		des, err := os.ReadDir(abs)
@@ -228,12 +220,13 @@ func Scan(root string) (*Snapshot, error) {
 			if key != diskRel {
 				s.Disk[key] = diskRel
 			}
+			child := filepath.Join(abs, name)
 			if t.IsDir() {
-				s.Entries[key] = Entry{Path: key, Kind: Dir, Ino: ino(info)}
-				walk(diskRel, filepath.Join(abs, name))
+				s.Entries[key] = Entry{Path: key, Kind: Dir, Ino: FileID(info, child)}
+				walk(diskRel, child)
 				continue
 			}
-			s.Entries[key] = Entry{Path: key, Kind: File, Size: info.Size(), Mtime: info.ModTime().UnixNano(), Ino: ino(info)}
+			s.Entries[key] = Entry{Path: key, Kind: File, Size: info.Size(), Mtime: info.ModTime().UnixNano(), Ino: FileID(info, child)}
 		}
 	}
 	walk("", root)

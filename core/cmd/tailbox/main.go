@@ -159,9 +159,9 @@ func cmdServe(args []string) error {
 
 	var ln net.Listener
 	if *unixPath != "" {
-		old := syscall.Umask(0o177)
+		old := umask(0o177)
 		ln, err = net.Listen("unix", *unixPath)
-		syscall.Umask(old)
+		umask(old)
 		if err == nil {
 			defer os.Remove(*unixPath)
 			err = os.Chmod(*unixPath, 0o600)

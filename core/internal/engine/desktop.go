@@ -17,8 +17,8 @@ import (
 	"tailbox/internal/remote"
 )
 
-// open reveals a folder (or a file, selected) in Finder, but only under a
-// drive's local root or the share folder.
+// open reveals a folder (or a file, selected) in the file manager, but only
+// under a drive's local root or the share folder.
 func (e *Engine) open(r *http.Request) (any, error) {
 	var body struct {
 		Path string `json:"path"`
@@ -41,39 +41,19 @@ func (e *Engine) open(r *http.Request) (any, error) {
 	e.mu.Unlock()
 	for _, root := range roots {
 		if rr, err := filepath.EvalSymlinks(root); err == nil && within(real, rr) {
-			return map[string]bool{"ok": true}, openInFinder(r.Context(), real)
+			return map[string]bool{"ok": true}, revealPath(r.Context(), real)
 		}
 	}
 	return nil, &httpError{403, "forbidden", errors.New("드라이브나 공유 폴더 안의 경로만 열 수 있어요")}
 }
 
-// openInFinder opens a folder; anything else (a file, an .app) is only revealed, never launched.
-func openInFinder(ctx context.Context, p string) error {
-	args := []string{"-R", p}
-	if st, err := os.Stat(p); err == nil && st.IsDir() && !strings.HasSuffix(p, ".app") {
-		args = []string{p}
-	}
-	return exec.CommandContext(ctx, "open", args...).Run()
-}
-
 func (e *Engine) pickFolder(r *http.Request) (any, error) {
-	script := []string{
-		"-e", "activate",
-		"-e", `POSIX path of (choose folder with prompt "TailBox에서 쓸 폴더를 고르세요" default location (path to home folder))`,
-	}
-	var stderr bytes.Buffer
-	cmd := exec.CommandContext(r.Context(), "osascript", script...)
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
+	p, err := chooseFolder(r.Context())
 	if err != nil {
-		if strings.Contains(stderr.String(), "-128") { // User canceled.
-			return map[string]bool{"cancelled": true}, nil
-		}
-		return nil, fmt.Errorf("폴더 선택 창을 열지 못했어요: %s", strings.TrimSpace(stderr.String()))
+		return nil, fmt.Errorf("폴더 선택 창을 열지 못했어요: %w", err)
 	}
-	p := strings.TrimSpace(string(out))
-	if p != "/" {
-		p = strings.TrimSuffix(p, "/")
+	if p == "" {
+		return map[string]bool{"cancelled": true}, nil
 	}
 	return map[string]string{"path": p}, nil
 }

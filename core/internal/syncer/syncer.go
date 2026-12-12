@@ -13,7 +13,6 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"time"
 
 	"tailbox/internal/remote"
@@ -378,7 +377,7 @@ func (s *Syncer) sync(ctx context.Context) (att *Attention, opErr, err error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	rootIno := inode(rootInfo)
+	rootIno := tree.FileID(rootInfo, s.cfg.Local)
 
 	s.mu.Lock()
 	if s.resetReq {
@@ -467,13 +466,6 @@ func (s *Syncer) sync(ctx context.Context) (att *Attention, opErr, err error) {
 		return holdAttention(hold), opErr, nil
 	}
 	return nil, opErr, nil
-}
-
-func inode(fi fs.FileInfo) uint64 {
-	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-		return uint64(st.Ino)
-	}
-	return 0
 }
 
 // identify compares both roots with the ids recorded when the drive was made.
