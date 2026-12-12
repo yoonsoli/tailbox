@@ -1,6 +1,6 @@
 # TailBox design contract
 
-TailBox puts a folder from a server or another Mac into Finder as a normal local folder that syncs both ways in the background, over Tailscale. It is "Google Drive mirror mode" for machines you own.
+TailBox puts a folder from a server or another computer into Finder or File Explorer as a normal local folder that syncs both ways in the background, over Tailscale. It is "Google Drive mirror mode" for machines you own.
 
 This document is the contract between the three parts. Change it before changing the code that depends on it.
 
@@ -8,9 +8,9 @@ This document is the contract between the three parts. Change it before changing
 
 - **Local first is the only way to feel like Google Drive.** Finder touches only the local APFS folder. Listing, opening, saving and Quick Look never wait on the network. Uploads and downloads run in the background. A network mount (SMB, SSHFS, WebDAV) makes every Finder action a round trip, which is why the professor's trial felt slow.
 - **The mltk server is a Docker container whose only door is SSH on port 2222.** No new port is reachable, and the container cannot reach the tailnet. So the Mac always dials the server over SSH. One `ssh` process both starts a helper on the server and forwards a local TCP port to the helper's Unix socket. Nothing is installed on the server. When the connection ends, the helper exits.
-- **A Mac sharing a folder uses `tailscale serve`.** Peers reach it over HTTPS with a valid certificate, and Tailscale tells the server who is calling (`Tailscale-User-Login`). No SSH, no passwords, no keys. iPhone uses the same URL in Safari.
+- **A computer sharing a folder uses `tailscale serve`.** Peers reach it over HTTPS with a valid certificate, and Tailscale tells the server who is calling (`Tailscale-User-Login`). No SSH, no passwords, no keys. iPhone uses the same URL in Safari.
 - **The public link is a second door to the same folder, through Tailscale Funnel.** It is for an emergency download from a computer without Tailscale. Funnel accepts only ports 443, 8443 and 10000, and on the main iMac other services already hold all three, so TailBox mounts the link at `/tailbox` on a port that is already public instead of owning a port. Funnel requests carry no Tailscale identity, so this door asks for a password and is read-only. It runs its own server and loopback listener, so it never trusts identity headers.
-- **One Go binary does everything** (drive server, sync engine, CLI, app engine). The protocol is implemented once. It cross-compiles to macOS universal and Linux amd64/arm64.
+- **One Go binary does everything** (drive server, sync engine, CLI, app engine). The protocol is implemented once. It cross-compiles to macOS universal, Linux amd64/arm64 and Windows amd64/arm64.
 - **The server link is about 100 Mbit/s (measured 11.0 to 11.6 MB/s in every direction and path).** Software cannot beat that for incompressible bytes. TailBox makes everything except raw transfer instant, compresses what compresses, and never re-uploads a renamed file.
 
 ## Components and process model
@@ -30,6 +30,25 @@ TailBox.app/Contents/
 4. The engine exits when its stdin reaches EOF (the shell died or quit). This is the only lifecycle signal.
 
 The same engine binary on the command line is the terminal version (see CLI).
+
+## Windows shell
+
+Windows has no separate shell process. `TailBox.exe` is the Go engine built for `GOOS=windows` with a small tray shell, also pure Go, so the engine runs in the same process. The stdout handshake and the stdin lifecycle above do not apply.
+
+- The notification-area icon uses `Shell_NotifyIcon`. A left click opens the console. The menu shows a status line, then TailBox 열기, 탐색기에서 열기 for each drive, 모두 일시정지 or 모두 재개, 로그인 시 자동 실행 and TailBox 종료.
+- The console opens in a chromeless Microsoft Edge app window instead of an embedded web view, so the build needs no WebView2 and no cgo. The console reads the platform from the user agent (`web/src/lib/platform.ts`) and names things the Windows way. The Appearance page stays Mac-only.
+- There is no file watcher. The engine's own 10 s rescan picks up local edits.
+- The release is a zip with `TailBox.exe`, `tailbox-cli.exe` (the terminal version) and `remote/` (the Linux helpers, which must stay next to the exe). Drives default to `%UserProfile%\TailBox\<name>`, the config to `%AppData%\TailBox`, the log to `%LocalAppData%\TailBox\engine.log` (rotated at 5 MB to `engine.log.1`). The Edge profile for the window lives in `%LocalAppData%\TailBox\edge`.
+
+OS-specific code lives in per-OS files next to the code that needs it, selected by build constraints, not by runtime branches. The seam is:
+
+- file identity, which rename detection keys on (`tree`);
+- rename onto a path that must not exist yet (`syncer`);
+- the drive server's lock and atomic commit (`server`);
+- desktop integration: open a folder in the file manager, pick a folder, start at login (`engine`);
+- names Windows cannot store (a colon, a trailing dot or space, reserved names such as `CON`). The Windows side skips them, lists them in the drive's `skipped`, and never deletes them on the server.
+
+The Windows build is verified in CI only, not yet on Windows hardware.
 
 ## Core data shapes (Go, package `core/internal/tree`)
 
@@ -243,12 +262,12 @@ The Swift shell watches every drive's local root with one FSEvents stream and ca
 | `DELETE /api/drives/{id}` | Stops syncing and forgets the base. Never deletes files on either side. |
 | `POST /api/drives/{id}/sync` | Runs a cycle now. |
 | `POST /api/drives/{id}/reset` | "새로 합치기" after `local_changed` / `remote_changed` / `not_initialized`: discard the base (calling `Init` for `not_initialized`) and run a first sync, which never deletes. |
-| `POST /api/drives/{id}/open-trash` | Opens `<local>/.tailbox/trash` in Finder. |
+| `POST /api/drives/{id}/open-trash` | Opens `<local>/.tailbox/trash` in Finder or File Explorer. |
 | `POST /api/drives/{id}/confirm-deletes` | `{"accept":bool}`. `false` restores: the deleted side gets the files back from the other side. |
 | `POST /api/drives/{id}/speedtest` | Measures RTT (10 pings), download and upload throughput (16 MiB incompressible each way via `/api/v1/speedtest?bytes=` and a PUT to the same path, discarded), and whether the Tailscale path is direct or relayed (`tailscale ping` on the peer IP). Returns `{"rttMs","downMBps","upMBps","path","viaIP","verdict"}`. `verdict` is plain Korean explaining the limiter. |
 | `GET /api/share` | `{"enabled","folder","port","allowUsers","public":{"enabled","hasPassword"}}`. The password hash never leaves the engine. |
 | `POST /api/share` | `{"enabled","folder","port","allowUsers","public":{"enabled","password"}}`. An empty `password` keeps the stored hash. A new password shorter than 8 characters is a 400. Turning the public link on with no stored hash and no password is a 400. The public link is part of the share, so `enabled:false` turns both off. Returns the same body as `GET`. See "Share doors" below. |
-| `POST /api/open` | `{"path"}` opens a folder in Finder (`open`). Only paths under a drive's local root or the share folder. |
+| `POST /api/open` | `{"path"}` opens a folder in Finder (`open`) or File Explorer. Only paths under a drive's local root or the share folder. |
 | `POST /api/pick-folder` | Shows the native "choose folder" dialog (`osascript`), returns `{"path"}` or `{"cancelled":true}`. |
 | `POST /api/ssh/install-key` | `{"host","port","user","password"}`. Creates `~/.ssh/tailbox_ed25519` if missing, appends its public key to the server's `authorized_keys` using the password once (through `SSH_ASKPASS` pointing at `tailbox askpass`, `SSH_ASKPASS_REQUIRE=force`), and returns the `RemoteSpec` to use from then on. The password is never stored. |
 | `GET /api/log?after=N` | Recent activity `{"lines":[{"n","ts","drive","level","msg"}]}`. |
@@ -305,7 +324,7 @@ TailBox adds and removes only its own mount and never changes another handler or
 
 The stored config is `share.public: {"enabled", "passwordHash"}`. Changing the password restarts the share, which ends every session.
 
-Config lives in `~/Library/Application Support/TailBox/config.json` on macOS and `~/.config/tailbox/config.json` on Linux. Bases live next to it in `state/<driveId>.json`. Writes are temp-then-rename.
+Config lives in `~/Library/Application Support/TailBox/config.json` on macOS, `~/.config/tailbox/config.json` on Linux and `%AppData%\TailBox\config.json` on Windows. Bases live next to it in `state/<driveId>.json`. Writes are temp-then-rename.
 
 ## CLI (the terminal version)
 
@@ -322,11 +341,11 @@ tailbox app  --listen ADDR               engine for the Mac app
 tailbox version
 ```
 
-`REMOTE` is `ssh://[user@]host[:port]/abs/path` (or `host:/abs/path` for an ssh alias, like scp) or `https://peer.tailnet.ts.net:10443[/path]`. Progress goes to stderr. `sync` keeps running and prints one line per op until Ctrl-C, unless `--once`.
+`REMOTE` is `ssh://[user@]host[:port]/abs/path` (or `host:/abs/path` for an ssh alias, like scp) or `https://peer.tailnet.ts.net:10443[/path]`. An `http://127.0.0.1:N` REMOTE (a local `tailbox serve`) sends the token from `TAILBOX_TOKEN`, the variable `tailbox serve` reads. Progress goes to stderr. `sync` keeps running and prints one line per op until Ctrl-C, unless `--once`.
 
 ## Build and packaging
 
-`scripts/build.sh` builds, in order: `web/` (Vite, output copied to `core/webdist`), the Go binary for darwin amd64 and arm64 (merged with `lipo`) and for linux amd64 and arm64, the Swift shell for both macOS arches (merged with `lipo`), assembles `dist/TailBox.app`, signs it ad hoc (`codesign -s -`), and writes `dist/TailBox.dmg`. Deployment target macOS 13. `CGO_ENABLED=0` everywhere.
+`scripts/build.sh` builds, in order: `web/` (Vite, output copied to `core/webdist`), the Go binary for darwin amd64 and arm64 (merged with `lipo`) and for linux amd64 and arm64, the Swift shell for both macOS arches (merged with `lipo`), assembles `dist/TailBox.app`, signs it ad hoc (`codesign -s -`), and writes `dist/TailBox.dmg`. It also writes `dist/TailBox-windows-amd64.zip` and `dist/TailBox-windows-arm64.zip`. Deployment target macOS 13. `CGO_ENABLED=0` everywhere.
 
 ## Acceptance predicates
 
