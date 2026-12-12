@@ -141,9 +141,10 @@ func Run(version string) error {
 	cancel()
 	select {
 	case <-stopped:
+		fmt.Fprintln(os.Stderr, "=== engine stopped ===")
 	case <-time.After(30 * time.Second): // a share waits on tailscale serve off
+		fmt.Fprintln(os.Stderr, "=== engine did not stop within 30 s ===")
 	}
-	fmt.Fprintln(os.Stderr, "=== engine stopped ===")
 	return nil
 }
 
